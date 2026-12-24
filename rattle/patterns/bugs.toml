@@ -1,0 +1,73 @@
+# Deliberate bugs. Each one replaces `old`, which occurs once, with `new`.
+
+[[bug]]
+name = "grows_forever"
+meaning = "the list has no limit"
+old = "if self.items.len() >= 64 {"
+new = "if self.items.len() >= 64_000 {"
+
+[[bug]]
+name = "error_changes"
+meaning = "a refused item removes another one"
+old = "            return Err(item);"
+new = "            self.items.clear();\n            return Err(item);"
+
+[[bug]]
+name = "undo_wrong_value"
+meaning = "undo puts back the new value"
+old = "    Undo { index, before }"
+new = "    Undo { index, before: value }"
+
+[[bug]]
+name = "undo_wrong_place"
+meaning = "undo changes the first value"
+old = "    values[step.index] = step.before;"
+new = "    values[0] = step.before;"
+
+[[bug]]
+name = "change_does_more"
+meaning = "a change also touches a neighbour"
+old = "    values[index] = value;\n    Undo {"
+new = "    values[index] = value;\n    if index > 0 {\n        values[index - 1] = value;\n    }\n    Undo {"
+
+[[bug]]
+name = "load_swaps_bytes"
+meaning = "what is loaded isn't what was saved"
+old = "    high as u16 * 256 + low as u16"
+new = "    low as u16 * 256 + high as u16"
+
+[[bug]]
+name = "into_range_jumps"
+meaning = "a value that is in range changes too"
+old = "    } else if value > high {"
+new = "    } else if value >= low {"
+
+[[bug]]
+name = "change_allocates"
+meaning = "each change copies the whole list"
+old = "    let before = values[index];"
+new = "    let _copy = values.to_vec();\n    let before = values[index];"
+
+[[bug]]
+name = "update_past_limit"
+meaning = "the count can pass its limit"
+old = "if state.count < state.limit { state.count + 1 }"
+new = "if state.count <= state.limit { state.count + 1 }"
+
+[[bug]]
+name = "update_changes_more"
+meaning = "an event also changes the limit"
+old = "    State { count, limit: state.limit }"
+new = "    State { count, limit: state.limit.max(100) }"
+
+[[bug]]
+name = "view_leaves_the_bar"
+meaning = "the bar is wider than its place"
+old = "    (width as u64 * state.count as u64 / state.limit as u64) as u32"
+new = "    (width as u64 * state.count as u64 / state.limit as u64) as u32 + 1"
+
+[[bug]]
+name = "with_item_copies"
+meaning = "the same answer, but by copying the whole list"
+old = "    let mut values = values;"
+new = "    let mut values = values.clone();"

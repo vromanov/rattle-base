@@ -1,0 +1,167 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! One small example for each promise that all code keeps.
+
+use std::marker::Model;
+
+ghost { from native.List use set };
+
+/// A list that can't grow without end.
+#[derive(Drop)]
+pub struct Recent {
+    items: Vec<u32>,
+    ghost bounded: { length items ≤ 64 },
+}
+
+impl Model for Recent {
+    ghost Value = { List ℕ };
+    ghost Recent = { λ items. items };
+}
+
+impl Recent {
+    pub fn new() -> Recent
+        ensures { result ≡ [] }
+        spec { λ run. limited_to (λ _. no_effects) this-clauses run }
+    {
+        Recent { items: Vec::new() }
+    }
+
+    /// Adds an item. When the list is full, nothing changes and the item comes back.
+    /// Memory: room for the item.
+    pub fn add(&mut self, item: u32) -> Result<(), u32>
+        ensures added { length self.old < 64 → self.new ≡ self.old ++ [ item ] }
+        ensures full { 64 ≤ length self.old → (result ≡ Err item) × (self.new ≡ self.old) }
+    {
+        if self.items.len() >= 64 {
+            return Err(item);
+        }
+        self.items.push(item);
+        Ok(())
+    }
+}
+
+/// What takes one change back.
+#[derive(Clone, Copy)]
+pub struct Undo {
+    pub index: usize,
+    pub before: u32,
+}
+
+/// Changes one value, and nothing else.
+pub fn change(values: &mut [u32], index: usize, value: u32) -> Undo
+    requires { index < length values.old }
+    ensures changed { values.new ≡ set values.old index value }
+    ensures can_go_back { set values.new result.index result.before ≡ values.old }
+    ensures same_place { result.index ≡ index }
+    spec { λ run. limited_to (λ _ _ _ _. no_effects) this-clauses run }
+{
+    let before = values[index];
+    values[index] = value;
+    Undo { index, before }
+}
+
+pub fn undo(values: &mut [u32], step: Undo)
+    requires { step.index < length values.old }
+    ensures { values.new ≡ set values.old step.index step.before }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    values[step.index] = step.before;
+}
+
+/// A change that is taken back leaves everything as it was.
+pub fn change_and_undo(values: &mut [u32], index: usize, value: u32)
+    requires { index < length values.old }
+    ensures { values.new ≡ values.old }
+    spec { λ run. limited_to (λ _ _ _ _. no_effects) this-clauses run }
+{
+    let step = change(values, index, value);
+    undo(values, step);
+}
+
+/// What is saved and loaded again is the same.
+pub fn save(value: u16) -> (u8, u8)
+    ensures { result.0 * 256 + result.1 ≡ value }
+    spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
+{
+    ((value / 256) as u8, (value % 256) as u8)
+}
+
+pub fn load(high: u8, low: u8) -> u16
+    ensures { result ≡ high * 256 + low }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    high as u16 * 256 + low as u16
+}
+
+/// Doing it twice is the same as doing it once.
+pub fn into_range(value: u32, low: u32, high: u32) -> u32
+    requires { low ≤ high }
+    ensures inside { (low ≤ result) × (result ≤ high) }
+    ensures again { low ≤ value → value ≤ high → result ≡ value }
+    spec { λ run. limited_to (λ _ _ _ _. no_effects) this-clauses run }
+{
+    if value < low {
+        low
+    } else if value > high {
+        high
+    } else {
+        value
+    }
+}
+
+/// All that a counter's window has to know.
+#[derive(Clone, Copy)]
+pub struct State {
+    pub count: u32,
+    pub limit: u32,
+}
+
+#[derive(Clone, Copy)]
+pub enum Event {
+    More,
+    Less,
+    Reset,
+}
+
+/// The next state. It takes the old one and gives a new one, so nothing else can change.
+pub fn update(state: State, event: Event) -> State
+    requires { state.count ≤ state.limit }
+    ensures valid { result.count ≤ result.limit }
+    ensures keeps_limit { result.limit ≡ state.limit }
+    ensures more { event ≡ types.Event.More → state.count < state.limit → result.count ≡ state.count + 1 }
+    ensures less { event ≡ types.Event.Less → result.count ≡ state.count - 1 }
+    ensures reset { event ≡ types.Event.Reset → result.count ≡ 0 }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    let count = match event {
+        Event::More => if state.count < state.limit { state.count + 1 } else { state.count },
+        Event::Less => if state.count > 0 { state.count - 1 } else { 0 },
+        Event::Reset => 0,
+    };
+    State { count, limit: state.limit }
+}
+
+/// How much of the bar is full, in pixels. The same state always gives the same picture.
+pub fn view(state: State, width: u32) -> u32
+    requires { state.count ≤ state.limit }
+    ensures fits { result ≤ width }
+    ensures exact { 0 < state.limit → result ≡ width * state.count / state.limit }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    if state.limit == 0 {
+        return 0;
+    }
+    (width as u64 * state.count as u64 / state.limit as u64) as u32
+}
+
+/// The list with one item changed. It uses the old list up, so it is pure and copies nothing.
+pub fn with_item(values: Vec<u32>, index: usize, value: u32) -> Vec<u32>
+    requires { index < length values }
+    ensures { result ≡ set values index value }
+    spec { λ run. limited_to (λ _ _ _ _. no_effects) this-clauses run }
+{
+    let mut values = values;
+    values[index] = value;
+    values
+}

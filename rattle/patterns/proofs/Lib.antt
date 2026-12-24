@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, zero, suc
+from Rattle.patterns.crate.needs use change-returns-clause-can_go_back-goal
+from native.List use get_elem?, set
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ap, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+set_back : (values : List ℕ) (i before value : ℕ) → get_elem? values i ≡ some before
+  → set (set values i value) i before ≡ values
+set_back [] i before value found = absurd (grind only found)
+set_back (x ∷ rest) zero before value found = ap (λ it. it ∷ rest) (grind only found)
+set_back (x ∷ rest) (suc i) before value found = ap (λ it. x ∷ it) (set_back rest i before value found)
+
+-- Going back puts in what was there before.
+pub change-returns-clause-can_go_back {𝓁} : change-returns-clause-can_go_back-goal {𝓁}
+change-returns-clause-can_go_back known =
+  ap (λ it. set it known.args.index known.element-values.value) known.end-values
+  ∙ set_back known.args.values.old known.args.index known.element-values.value known.args.value known.element-values.is
