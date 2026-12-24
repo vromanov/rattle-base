@@ -1,0 +1,222 @@
+-- Facts on lists whose items change places only between two indices.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.List use get_or, get_or-set-ne, get_or-set_same, length, length-set, set, set-set, set_comm
+from std.List use List, Perm
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+use std.List.Perm
+
+abbrev pub at : List ℕ → ℕ → ℕ
+at xs i = get_or xs i 0
+
+abbrev pub SortedBetween : ℕ → ℕ → List ℕ → Type 0
+SortedBetween first last xs = (i j : ℕ) → first ≤ i → i ≤ j → j ≤ last → at xs i ≤ at xs j
+
+-- The same items, where only those from `first` to `last` have moved, and they stayed among themselves.
+abbrev pub Rearranged : ℕ → ℕ → List ℕ → List ℕ → Type 0
+Rearranged first last old new =
+  (length new ≡ length old)
+  × (Perm old new)
+  × ((i : ℕ) → (i < first) ⊎ (last < i) → at new i ≡ at old i)
+  × ((i : ℕ) → first ≤ i → i ≤ last → (m : ℕ) × (first ≤ m) × (m ≤ last) × (at new i ≡ at old m))
+
+abbrev pub swapped : List ℕ → ℕ → ℕ → List ℕ
+swapped xs i j = set (set xs i (at xs j)) j (at xs i)
+
+pub unmoved : (first last : ℕ) (xs : List ℕ) → Rearranged first last xs xs
+unmoved first last xs = (refl, Perm.refl xs, (λ i out. refl), (λ i low high. (i, low, high, refl)))
+
+pub then_moved : (first last : ℕ) (xs ys zs : List ℕ)
+  → Rearranged first last xs ys → Rearranged first last ys zs → Rearranged first last xs zs
+then_moved first last xs ys zs one two = (
+    two.0 ∙ one.0,
+    Perm.trans one.1 two.1,
+    (λ i out. two.2 i out ∙ one.2 i out),
+    (λ i low high.
+      let there : (m : ℕ) × (first ≤ m) × (m ≤ last) × (at zs i ≡ at ys m) = two.3 i low high in
+      let back : (m : ℕ) × (first ≤ m) × (m ≤ last) × (at ys there.0 ≡ at xs m) = one.3 there.0 there.1 there.2 in
+      (back.0, back.1, back.2, there.3 ∙ back.3))
+  )
+
+-- What moves in a part of a range moves in the whole range.
+pub in_wider : (first last low high : ℕ) (xs ys : List ℕ) → first ≤ low → high ≤ last
+  → Rearranged low high xs ys → Rearranged first last xs ys
+in_wider first last low high xs ys starts ends moved = (moved.0, moved.1, outside, inside)
+  where
+    outside : (i : ℕ) → (i < first) ⊎ (last < i) → at ys i ≡ at xs i
+    outside i (inl before) = moved.2 i (inl omega)
+    outside i (inr after) = moved.2 i (inr omega)
+    inside : (i : ℕ) → first ≤ i → i ≤ last → (m : ℕ) × (first ≤ m) × (m ≤ last) × (at ys i ≡ at xs m)
+    inside i from to =
+      let cases : ((i < low) ⊎ (high < i)) ⊎ ((low ≤ i) × (i ≤ high)) = omega in elim cases [
+        | inl out ↦ (i, from, to, moved.2 i out)
+        | inr within ↦
+          let source : (m : ℕ) × (low ≤ m) × (m ≤ high) × (at ys i ≡ at xs m) = moved.3 i within.0 within.1 in
+          (source.0, omega source.1, omega source.2, source.3)
+      ]
+
+pub at_second : (xs : List ℕ) (i j : ℕ) → j < length xs → at (swapped xs i j) j ≡ at xs i
+at_second xs i j inside = get_or-set_same (set xs i (at xs j)) j (at xs i) 0 (omega (length-set xs i (at xs j), inside))
+
+pub at_first : (xs : List ℕ) (i j : ℕ) → i < length xs → j ≢ i → at (swapped xs i j) i ≡ at xs j
+at_first xs i j inside differ =
+  get_or-set-ne (set xs i (at xs j)) j i (at xs i) 0 differ ∙ get_or-set_same xs i (at xs j) 0 inside
+
+pub at_others : (xs : List ℕ) (i j k : ℕ) → i ≢ k → j ≢ k → at (swapped xs i j) k ≡ at xs k
+at_others xs i j k not_i not_j =
+  get_or-set-ne (set xs i (at xs j)) j k (at xs i) 0 not_j ∙ get_or-set-ne xs i k (at xs j) 0 not_i
+
+pub swap_moves : (first last i j : ℕ) (xs : List ℕ) → first ≤ i → i ≤ last → first ≤ j → j ≤ last
+  → last < length xs → Perm xs (swapped xs i j) → Rearranged first last xs (swapped xs i j)
+swap_moves first last i j xs i_low i_high j_low j_high fits same_items = (
+    length-set (set xs i (at xs j)) j (at xs i) ∙ length-set xs i (at xs j), same_items, outside, inside
+  )
+  where
+    outside : (k : ℕ) → (k < first) ⊎ (last < k) → at (swapped xs i j) k ≡ at xs k
+    outside k (inl before) = at_others xs i j k (λ same. omega same) (λ same. omega same)
+    outside k (inr after) = at_others xs i j k (λ same. omega same) (λ same. omega same)
+    inside : (k : ℕ) → first ≤ k → k ≤ last
+      → (m : ℕ) × (first ≤ m) × (m ≤ last) × (at (swapped xs i j) k ≡ at xs m)
+    inside k from to =
+      let cases : (k ≡ j) ⊎ ((k ≡ i) × (j < k)) ⊎ ((k ≡ i) × (k < j)) ⊎ (((i < k) ⊎ (k < i)) × ((j < k) ⊎ (k < j))) = omega in
+      elim cases [
+        | inl is_j ↦ (i, i_low, i_high, grind (is_j, at_second xs i j omega))
+        | inr rest ↦ elim rest [
+          | inl is_i ↦ (j, j_low, j_high, grind (is_i.0, at_first xs i j omega (λ same. omega (same, is_i))))
+          | inr more ↦ elim more [
+            | inl is_i ↦ (j, j_low, j_high, grind (is_i.0, at_first xs i j omega (λ same. omega (same, is_i))))
+            | inr other ↦ (k, from, to, at_others xs i j k (λ same. omega (same, other.0)) (λ same. omega (same, other.1)))
+          ]
+        ]
+      ]
+
+-- Two sorted halves with a value between them make one sorted range.
+pub joined : (first middle last pivot : ℕ) (xs : List ℕ)
+  → SortedBetween first middle xs → SortedBetween (middle + 1) last xs
+  → ((i : ℕ) → first ≤ i → i ≤ middle → at xs i ≤ pivot)
+  → ((i : ℕ) → middle + 1 ≤ i → i ≤ last → pivot ≤ at xs i)
+  → SortedBetween first last xs
+joined first middle last pivot xs lower upper small large i j from order to =
+  let cases : (j ≤ middle) ⊎ (middle + 1 ≤ i) ⊎ ((i ≤ middle) × (middle + 1 ≤ j)) = omega in elim cases [
+    | inl both_low ↦ lower i j from order both_low
+    | inr rest ↦ elim rest [
+      | inl both_high ↦ upper i j both_high order to
+      | inr across ↦ omega (small i from across.0, large j across.1 to)
+    ]
+  ]
+
+-- ---- Insertion
+
+-- What is at `k` after a write to `j`.
+pub after_write : (xs : List ℕ) (j k value : ℕ) → j < length xs
+  → ((k ≡ j) × (at (set xs j value) k ≡ value)) ⊎ ((k ≢ j) × (at (set xs j value) k ≡ at xs k))
+after_write xs j k value inside =
+  let cases : (k ≡ j) ⊎ ((k < j) ⊎ (j < k)) = omega in elim cases [
+    | inl same ↦ inl (same, grind (same, get_or-set_same xs j value 0 inside))
+    | inr differ ↦
+      inr ((λ same. omega (same, differ)), get_or-set-ne xs j k value 0 (λ same. omega (same, differ)))
+  ]
+
+-- The items from `first` to `last` are in order but for the one at `hole`, where `item` will go or something before it.
+abbrev pub Hole : ℕ → ℕ → ℕ → ℕ → List ℕ → Type 0
+Hole first hole last item xs =
+  ((i j : ℕ) → first ≤ i → i ≤ j → j ≤ last → i ≢ hole → j ≢ hole → at xs i ≤ at xs j)
+  × ((j : ℕ) → hole < j → j ≤ last → item ≤ at xs j)
+
+pub hole_starts : (first last item : ℕ) (xs : List ℕ) → SortedBetween first last xs
+  → Hole first (last + 1) (last + 1) item xs
+hole_starts first last item xs sorted = (inside, (λ j after to. absurd omega))
+  where
+    inside : (i j : ℕ) → first ≤ i → i ≤ j → j ≤ last + 1 → i ≢ last + 1 → j ≢ last + 1 → at xs i ≤ at xs j
+    inside i j from order to _ not_last =
+      let cases : (j ≤ last) ⊎ (j ≡ last + 1) = omega in elim cases [
+        | inl within ↦ sorted i j from order within
+        | inr end ↦ absurd (not_last end)
+      ]
+
+pub hole_moves : (first hole last item : ℕ) (xs : List ℕ) → first ≤ hole → hole + 1 ≤ last → last < length xs
+  → item < at xs hole → Hole first (hole + 1) last item xs
+  → Hole first hole last item (set xs (hole + 1) (at xs hole))
+hole_moves first hole last item xs from to fits smaller old = (inside, above)
+  where
+    inside : (i j : ℕ) → first ≤ i → i ≤ j → j ≤ last → i ≢ hole → j ≢ hole
+      → at (set xs (hole + 1) (at xs hole)) i ≤ at (set xs (hole + 1) (at xs hole)) j
+    inside i j i_from order j_to i_not j_not =
+      elim (after_write xs (hole + 1) i (at xs hole) omega) [
+        | inl i_new ↦ elim (after_write xs (hole + 1) j (at xs hole) omega) [
+          | inl j_new ↦ omega (i_new.1, j_new.1)
+          | inr j_old ↦
+            let next : at xs hole ≤ at xs j =
+              old.0 hole j from (omega (i_new.0, order)) j_to (λ same. omega same) j_old.0 in
+            omega (i_new.1, j_old.1, next)
+        ]
+        | inr i_old ↦ elim (after_write xs (hole + 1) j (at xs hole) omega) [
+          | inl j_new ↦
+            let next : at xs i ≤ at xs hole =
+              old.0 i hole i_from (i_before i order j_new.0 i_old.0) omega i_old.0 (λ same. omega same) in
+            omega (i_old.1, j_new.1, next)
+          | inr j_old ↦ omega (i_old.1, j_old.1, old.0 i j i_from order j_to i_old.0 j_old.0)
+        ]
+      ]
+      where
+        i_before : (i : ℕ) → i ≤ j → j ≡ hole + 1 → i ≢ hole + 1 → i ≤ hole
+        i_before i order is_next not_next =
+          let cases : (i ≤ hole) ⊎ (i ≡ hole + 1) = omega (order, is_next) in elim cases [
+            | inl before ↦ before
+            | inr same ↦ absurd (not_next same)
+          ]
+    above : (j : ℕ) → hole < j → j ≤ last → item ≤ at (set xs (hole + 1) (at xs hole)) j
+    above j after j_to = elim (after_write xs (hole + 1) j (at xs hole) omega) [
+      | inl j_new ↦ omega (j_new.1, smaller)
+      | inr j_old ↦
+        let next : at xs hole ≤ at xs j =
+          old.0 hole j from omega j_to (λ same. omega same) j_old.0 in omega (j_old.1, next, smaller)
+    ]
+
+pub hole_closes : (first hole last item : ℕ) (xs : List ℕ) → first ≤ hole → hole ≤ last → last < length xs
+  → (hole ≡ first) ⊎ (at xs (hole - 1) ≤ item) → Hole first hole last item xs
+  → SortedBetween first last (set xs hole item)
+hole_closes first hole last item xs from to fits before old i j i_from order j_to =
+  elim (after_write xs hole i item omega) [
+    | inl i_new ↦ elim (after_write xs hole j item omega) [
+      | inl j_new ↦ omega (i_new.1, j_new.1)
+      | inr j_old ↦ omega (i_new.1, j_old.1, old.1 j (later j_old.0 i_new.0) j_to)
+    ]
+    | inr i_old ↦ elim (after_write xs hole j item omega) [
+      | inl j_new ↦ omega (i_old.1, j_new.1, smaller (earlier i_old.0 j_new.0))
+      | inr j_old ↦ omega (i_old.1, j_old.1, old.0 i j i_from order j_to i_old.0 j_old.0)
+    ]
+  ]
+  where
+    later : j ≢ hole → i ≡ hole → hole < j
+    later differ same =
+      let cases : (hole < j) ⊎ (j ≡ hole) = omega (same, order) in elim cases [
+        | inl after ↦ after
+        | inr equal ↦ absurd (differ equal)
+      ]
+    earlier : i ≢ hole → j ≡ hole → i < hole
+    earlier differ same =
+      let cases : (i < hole) ⊎ (i ≡ hole) = omega (same, order) in elim cases [
+        | inl found ↦ found
+        | inr equal ↦ absurd (differ equal)
+      ]
+    smaller : i < hole → at xs i ≤ item
+    smaller in_front = elim before [
+      | inl at_start ↦ absurd (omega (at_start, in_front, i_from))
+      | inr fine ↦
+        let next : at xs i ≤ at xs (hole - 1) =
+          old.0 i (hole - 1) i_from omega omega (λ same. omega (same, in_front)) (λ same. omega (same, in_front)) in
+        omega (next, fine)
+    ]
+
+-- Moving the hole down by one is a swap of the list where the item is in its hole.
+pub shift_is_swap : (hole item : ℕ) (xs : List ℕ) → hole + 1 < length xs
+  → set (set xs (hole + 1) (at xs hole)) hole item ≡ swapped (set xs (hole + 1) item) hole (hole + 1)
+shift_is_swap hole item xs fits =
+  let next : hole + 1 ≢ hole = λ same. omega same in
+  let back : hole ≢ hole + 1 = λ same. omega same in
+  let upper : at (set xs (hole + 1) item) (hole + 1) ≡ item = get_or-set_same xs (hole + 1) item 0 fits in
+  let lower : at (set xs (hole + 1) item) hole ≡ at xs hole = get_or-set-ne xs (hole + 1) hole item 0 next in
+  rw (upper, lower)
+    (sym (set_comm (set xs (hole + 1) item) hole (hole + 1) item (at xs hole) back
+      ∙ ap (λ list. set list hole item) (set-set xs (hole + 1) item (at xs hole))))
