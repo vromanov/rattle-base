@@ -1,0 +1,265 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Places
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_front
+from Rattle.tree.crate.needs use impl-Elements-add-in_bounds-value-2-goal, impl-Elements-add-in_bounds-value-3-goal,
+  impl-Elements-add-invariant_of-self-goal, impl-Elements-add-returns-clause-lives-goal,
+  impl-Elements-add-returns-clause-others-goal, impl-Elements-add-returns-clause-stays_gone-goal,
+  impl-Elements-get-returns-then-index-len-clause-missing-goal, impl-Elements-grow-invariant_of-self-goal,
+  impl-Elements-grow-returns-clause-others-goal, impl-Elements-remove-invariant_of-self-goal,
+  impl-Elements-remove-returns-clause-gone-goal, impl-Elements-remove-returns-clause-others-goal,
+  impl-Elements-remove-returns-clause-stays_gone-goal, impl-Elements-remove-returns-then-index-len-clause-gone-goal
+use Rattle.tree.crate.proofs.Places as places
+from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
+from Rattle.tree.types use Element, Handle, Slot
+from native.List use get_elem?, length, set
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- A number that is past the end names no place.
+pub impl-Elements-get-returns-then-index-len-clause-missing {𝓁} : impl-Elements-get-returns-then-index-len-clause-missing-goal {𝓁}
+impl-Elements-get-returns-then-index-len-clause-missing known e _ lives = omega (
+    at_bound known.args.self.now.slots known.args.handle.index lives, known.if-index-len.is, known.len.ensures.value,
+    known.index.is
+  )
+
+pub impl-Elements-remove-returns-then-index-len-clause-gone {𝓁} : impl-Elements-remove-returns-then-index-len-clause-gone-goal {𝓁}
+impl-Elements-remove-returns-then-index-len-clause-gone known e lives = absurd (omega (
+    at_bound known.args.self.old.slots known.args.handle.index lives, known.if-index-len.is, known.len.ensures.value,
+    known.index.is
+  ))
+
+-- ---- add: the last free place gets the element
+
+pub impl-Elements-add-in_bounds-value-2 {𝓁} : impl-Elements-add-in_bounds-value-2-goal {𝓁}
+impl-Elements-add-in_bounds-value-2 known =
+  let old = known.args.self.old in
+  let last : get_elem? old.free (old.free_count - 1) ≡ some known.element-value.value =
+    ap (λ it. get_elem? it (old.free_count - 1)) (sym known.deref-index.ensures.value) ∙ known.element-value.is in
+  let (_, at_i, _, _) = known.ranges.self-invariant.empty (old.free_count - 1) known.element-value.value
+    (omega known.if-free_count-eq0.is) last in
+  omega (at_bound old.slots known.element-value.value at_i, ap length known.deref-generation.ensures.value)
+
+pub impl-Elements-add-in_bounds-value-3 {𝓁} : impl-Elements-add-in_bounds-value-3-goal {𝓁}
+impl-Elements-add-in_bounds-value-3 known = omega (
+    at_bound known.deref-generation.result.now known.element-value.value known.element-value-2.is,
+    ap length known.deref-generation.ensures.value, ap length known.deref_mut.ensures.before
+  )
+
+pub impl-Elements-add-invariant_of-self {𝓁} : impl-Elements-add-invariant_of-self-goal {𝓁}
+impl-Elements-add-invariant_of-self known =
+  let old = known.args.self.old in
+  let holds = known.ranges.self-invariant in
+  let i = known.element-value.value in
+  let it = known.element-value-2.value in
+  let now : Slot = record { generation = it.generation; element = some known.args.element } in
+  let some_left : 0 < old.free_count = omega known.if-free_count-eq0.is in
+  let last : get_elem? old.free (old.free_count - 1) ≡ some i =
+    ap (λ it. get_elem? it (old.free_count - 1)) (sym known.deref-index.ensures.value) ∙ known.element-value.is in
+  let found : get_elem? old.slots i ≡ some it =
+    ap (λ it. get_elem? it i) (sym known.deref-generation.ensures.value) ∙ known.element-value-2.is in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ i now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value in
+  record {
+    fits = (omega (holds.fits.0, ap length is_now, places.length_set old.slots i now), omega holds.fits.1);
+    empty = subst (λ it. AllEmpty it old.free (old.free_count - 1)) (sym is_now)
+      (places.add_empty old.slots old.free old.free_count i it known.args.element found holds.empty now some_left last
+        holds.once);
+    once = λ j k m j_small k_small. holds.once j k m omega omega;
+    young = subst AllYoung (sym is_now)
+      (places.add_young old.slots old.free old.free_count i it known.args.element found holds.empty some_left last
+        holds.young);
+  }
+
+pub impl-Elements-add-returns-clause-lives {𝓁} : impl-Elements-add-returns-clause-lives-goal {𝓁}
+impl-Elements-add-returns-clause-lives known h is_h =
+  let old = known.args.self.old in
+  let i = known.element-value.value in
+  let it = known.element-value-2.value in
+  let now : Slot = record { generation = it.generation; element = some known.args.element } in
+  let named : Handle = record { index = i; generation = it.generation } in
+  let found : get_elem? old.slots i ≡ some it =
+    ap (λ it. get_elem? it i) (sym known.deref-generation.ensures.value) ∙ known.element-value-2.is in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ i now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value in
+  let same : named ≡ h = places.one_value (some named) named h refl is_h in
+  subst (λ it. Lives known.args.self.new.slots it known.args.element) same
+    (ap (λ it. get_elem? it.slots i) known.end-self ∙ ap (λ it. get_elem? it i) is_now
+      ∙ places.at_set old.slots i now (at_bound old.slots i found))
+
+pub impl-Elements-add-returns-clause-others {𝓁} : impl-Elements-add-returns-clause-others-goal {𝓁}
+impl-Elements-add-returns-clause-others known h e lives =
+  let old = known.args.self.old in
+  let i = known.element-value.value in
+  let it = known.element-value-2.value in
+  let now : Slot = record { generation = it.generation; element = some known.args.element } in
+  let last : get_elem? old.free (old.free_count - 1) ≡ some i =
+    ap (λ it. get_elem? it (old.free_count - 1)) (sym known.deref-index.ensures.value) ∙ known.element-value.is in
+  let found : get_elem? old.slots i ≡ some it =
+    ap (λ it. get_elem? it i) (sym known.deref-generation.ensures.value) ∙ known.element-value-2.is in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ i now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value in
+  ap (λ it. get_elem? it.slots h.index) known.end-self ∙ ap (λ it. get_elem? it h.index) is_now
+  ∙ places.add_others old.slots old.free old.free_count i it known.args.element found
+      known.ranges.self-invariant.empty (omega known.if-free_count-eq0.is) last now h e lives
+
+pub impl-Elements-add-returns-clause-stays_gone {𝓁} : impl-Elements-add-returns-clause-stays_gone-goal {𝓁}
+impl-Elements-add-returns-clause-stays_gone known h gone =
+  let old = known.args.self.old in
+  let i = known.element-value.value in
+  let it = known.element-value-2.value in
+  let now : Slot = record { generation = it.generation; element = some known.args.element } in
+  let found : get_elem? old.slots i ≡ some it =
+    ap (λ it. get_elem? it i) (sym known.deref-generation.ensures.value) ∙ known.element-value-2.is in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ i now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value in
+  subst (λ it. Gone it.slots h) (sym known.end-self)
+    (subst (λ it. Gone it h) (sym is_now) (places.stays_gone old.slots i it now h found omega gone))
+
+-- ---- remove: the place gets a higher generation and no element
+
+pub impl-Elements-remove-invariant_of-self {𝓁} : impl-Elements-remove-invariant_of-self-goal {𝓁}
+impl-Elements-remove-invariant_of-self known =
+  let old = known.args.self.old in
+  let holds = known.ranges.self-invariant in
+  let i = known.args.handle.index in
+  let it = known.element-value.value in
+  let generation = known.generation.result in
+  let now : Slot = record { generation = generation; element = none } in
+  let found : get_elem? old.slots i ≡ some it =
+    ap (λ it. get_elem? it i) (sym known.deref-slot.ensures.value)
+    ∙ ap (get_elem? known.deref-slot.result.now) (sym known.index.is) ∙ known.element-value.is in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value
+    ∙ ap (λ it. set old.slots it now) known.index.is in
+  let same_length : length known.borrow-deref_mut.new ≡ length old.slots =
+    ap length is_now ∙ places.length_set old.slots i now in
+  let after = known.after-if-generation-lt4294967295 in
+  let young : AllYoung known.borrow-deref_mut.new = subst AllYoung (sym is_now)
+    (places.remove_young old.slots old.free old.free_count i generation it known.in-Some.field-0 found
+      known.in-Some.is holds.empty holds.young) in
+  elim after.branch [
+    | inl way ↦
+      let room : old.free_count < length old.free =
+        omega (way.if-free_count-len.is, way.len-then-generation-lt4294967295.ensures.value) in
+      let is_free : after.self-free ≡ set old.free old.free_count i = way.self-free-is
+        ∙ places.written old.free way.borrow-deref_mut-then-free_count-len.new _ _ old.free_count i
+          way.deref_mut-then-free_count-len.ensures.before way.deref_mut-then-free_count-len.ensures.after
+          way.end-value-2 in
+      let count = way.self-free_count-is in
+      record {
+        fits =
+          ( omega (ap length is_free, places.length_set old.free old.free_count i, same_length, holds.fits.0)
+          , omega (ap length is_free, places.length_set old.free old.free_count i, count, room)
+          );
+        empty = subst (AllEmpty known.borrow-deref_mut.new after.self-free) (sym count)
+          (subst (λ it. AllEmpty known.borrow-deref_mut.new it (old.free_count + 1)) (sym is_free)
+            (subst (λ it. AllEmpty it (set old.free old.free_count i) (old.free_count + 1)) (sym is_now)
+              (places.free_empty old.slots old.free old.free_count i generation it known.in-Some.field-0 found
+                known.in-Some.is holds.empty room (omega way.if-generation-lt4294967295.is))));
+        once = subst (AllOnce after.self-free) (sym count)
+          (subst (λ it. AllOnce it (old.free_count + 1)) (sym is_free)
+            (places.free_once old.slots old.free old.free_count i generation it known.in-Some.field-0 found
+              known.in-Some.is holds.empty room holds.once));
+        young = young;
+      }
+    | inr way ↦
+      let is_free = way.self-free-is in
+      let count = way.self-free_count-is in
+      record {
+        fits = (omega (ap length is_free, same_length, holds.fits.0), omega (ap length is_free, count, holds.fits.1));
+        empty = subst (AllEmpty known.borrow-deref_mut.new after.self-free) (sym count)
+          (subst (λ it. AllEmpty known.borrow-deref_mut.new it old.free_count) (sym is_free)
+            (subst (λ it. AllEmpty it old.free old.free_count) (sym is_now)
+              (places.retire_empty old.slots old.free old.free_count i generation it known.in-Some.field-0 found
+                known.in-Some.is holds.empty)));
+        once = subst (AllOnce after.self-free) (sym count)
+          (subst (λ it. AllOnce it old.free_count) (sym is_free) holds.once);
+        young = young;
+      }
+  ]
+
+pub impl-Elements-remove-returns-clause-gone {𝓁} : impl-Elements-remove-returns-clause-gone-goal {𝓁}
+impl-Elements-remove-returns-clause-gone known e lives =
+  let old = known.args.self.old in
+  let i = known.args.handle.index in
+  let now : Slot = record { generation = known.generation.result; element = none } in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value
+    ∙ ap (λ it. set old.slots it now) known.index.is in
+  subst (λ it. Gone it.slots known.args.handle) (sym known.end-self)
+    (subst (λ it. Gone it known.args.handle) (sym is_now)
+      (now, places.at_set old.slots i now (at_bound old.slots i lives),
+        omega (known.generation.is, known.if-generation-generation.is)))
+
+pub impl-Elements-remove-returns-clause-others {𝓁} : impl-Elements-remove-returns-clause-others-goal {𝓁}
+impl-Elements-remove-returns-clause-others known h e lives differ =
+  let old = known.args.self.old in
+  let i = known.args.handle.index in
+  let now : Slot = record { generation = known.generation.result; element = none } in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value
+    ∙ ap (λ it. set old.slots it now) known.index.is in
+  ap (λ it. get_elem? it.slots h.index) known.end-self ∙ ap (λ it. get_elem? it h.index) is_now
+  ∙ places.at_other old.slots i h.index now (λ same. differ (sym same)) ∙ lives
+
+pub impl-Elements-remove-returns-clause-stays_gone {𝓁} : impl-Elements-remove-returns-clause-stays_gone-goal {𝓁}
+impl-Elements-remove-returns-clause-stays_gone known h gone =
+  let old = known.args.self.old in
+  let i = known.args.handle.index in
+  let it = known.element-value.value in
+  let now : Slot = record { generation = known.generation.result; element = none } in
+  let found : get_elem? old.slots i ≡ some it =
+    ap (λ it. get_elem? it i) (sym known.deref-slot.ensures.value)
+    ∙ ap (get_elem? known.deref-slot.result.now) (sym known.index.is) ∙ known.element-value.is in
+  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
+    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
+      known.deref_mut.ensures.after known.end-value
+    ∙ ap (λ it. set old.slots it now) known.index.is in
+  subst (λ it. Gone it.slots h) (sym known.end-self)
+    (subst (λ it. Gone it h) (sym is_now)
+      (places.stays_gone old.slots i it now h found (omega known.generation.is) gone))
+
+-- ---- grow: one more place at the end
+
+pub impl-Elements-grow-invariant_of-self {𝓁} : impl-Elements-grow-invariant_of-self-goal {𝓁}
+impl-Elements-grow-invariant_of-self known =
+  let old = known.args.self.old in
+  let holds = known.ranges.self-invariant in
+  let is_slots = known.push.ensures.value in
+  let is_free : known.borrow-deref_mut.new ≡ set (old.free ++ [ 0 ]) old.free_count (length old.slots) =
+    places.written (old.free ++ [ 0 ]) known.borrow-deref_mut.new _ _ old.free_count known.len-index.result
+      (known.deref_mut.ensures.before ∙ known.push-2.ensures.value) known.deref_mut.ensures.after known.end-value
+    ∙ ap (set (old.free ++ [ 0 ]) old.free_count) known.len-index.ensures.value in
+  let fits = places.grow_fits old.slots old.free old.free_count holds.fits holds.empty in
+  record {
+    fits = (omega (ap length is_free, ap length is_slots, fits.0), omega (ap length is_free, fits.1));
+    empty = subst (λ it. AllEmpty known.borrow-push.new it (old.free_count + 1)) (sym is_free)
+      (subst (λ it. AllEmpty it (set (old.free ++ [ 0 ]) old.free_count (length old.slots)) (old.free_count + 1))
+        (sym is_slots)
+        (places.grow_empty old.slots old.free old.free_count holds.fits holds.empty));
+    once = subst (λ it. AllOnce it (old.free_count + 1)) (sym is_free)
+      (places.grow_once old.slots old.free old.free_count holds.fits holds.empty holds.once);
+    young = subst AllYoung (sym is_slots)
+      (places.grow_young old.slots old.free old.free_count holds.fits holds.empty holds.young);
+  }
+
+pub impl-Elements-grow-returns-clause-others {𝓁} : impl-Elements-grow-returns-clause-others-goal {𝓁}
+impl-Elements-grow-returns-clause-others known h e lives =
+  let old = known.args.self.old in
+  ap (λ it. get_elem? it.slots h.index) known.end-self ∙ ap (λ it. get_elem? it h.index) known.push.ensures.value
+  ∙ at_front old.slots _ h.index (at_bound old.slots h.index lives) ∙ lives

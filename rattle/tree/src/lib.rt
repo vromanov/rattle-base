@@ -1,0 +1,135 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! The elements of a window, and handles to them. A handle to a removed element never finds another one.
+
+ghost { from native.List use get_elem? as item_at };
+
+/// What the engine knows about one element.
+#[derive(Clone, Copy)]
+pub struct Element {
+    pub kind: u32,
+    pub visible: bool,
+    pub enabled: bool,
+}
+
+/// Names an element. It stays valid until the element is removed, and is never valid again.
+#[derive(Clone, Copy)]
+pub struct Handle {
+    index: u32,
+    generation: u32,
+}
+
+/// A place for an element. The generation grows each time an element leaves.
+#[derive(Clone, Copy)]
+struct Slot {
+    generation: u32,
+    element: Option<Element>,
+}
+
+/// The elements. The first `free_count` items of `free` are the places that are empty and can be used.
+#[derive(Drop)]
+pub struct Elements {
+    slots: Vec<Slot>,
+    free: Vec<u32>,
+    free_count: usize,
+    ghost fits: { (length free ≡ length slots) × (free_count ≤ length free) },
+    ghost empty: { specs.AllEmpty slots free free_count },
+    ghost once: { specs.AllOnce free free_count },
+    ghost young: { specs.AllYoung slots },
+}
+
+impl Elements {
+    pub fn new() -> Elements
+        ensures { result.slots ≡ [] }
+        spec { λ run. limited_to (λ _. no_effects) this-clauses run }
+    {
+        Elements { slots: Vec::new(), free: Vec::new(), free_count: 0 }
+    }
+
+    /// The element, or nothing if it was removed.
+    pub fn get(&self, handle: Handle) -> Option<Element>
+        ensures found { (e : types.Element) → result ≡ Some e → specs.Lives self.now.slots handle e }
+        ensures missing { (e : types.Element) → result ≡ None → specs.Lives self.now.slots handle e → ⊥ }
+        ensures gone { specs.Gone self.now.slots handle → result ≡ None }
+        spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+    {
+        let index = handle.index as usize;
+        if index >= self.slots.len() {
+            return None;
+        }
+        let slot = self.slots[index];
+        if slot.generation != handle.generation {
+            return None;
+        }
+        slot.element
+    }
+
+    /// Adds an element, or gives nothing when there is no empty place. Then `grow` makes one.
+    pub fn add(&mut self, element: Element) -> Option<Handle>
+        ensures lives { (h : types.Handle) → result ≡ Some h → specs.Lives self.new.slots h element }
+        ensures others { (h : types.Handle) (e : types.Element) → specs.Lives self.old.slots h e → specs.Lives self.new.slots h e }
+        ensures stays_gone { (h : types.Handle) → specs.Gone self.old.slots h → specs.Gone self.new.slots h }
+        ensures full { result ≡ None → self.new ≡ self.old }
+        spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+    {
+        if self.free_count == 0 {
+            return None;
+        }
+        let index = self.free[self.free_count - 1];
+        let generation = self.slots[index as usize].generation;
+        self.free_count -= 1;
+        self.slots[index as usize] = Slot { generation, element: Some(element) };
+        Some(Handle { index, generation })
+    }
+
+    /// Removes the element and gives it back. A handle that is already gone changes nothing.
+    pub fn remove(&mut self, handle: Handle) -> Option<Element>
+        ensures gone { (e : types.Element) → specs.Lives self.old.slots handle e → specs.Gone self.new.slots handle }
+        ensures others {
+            (h : types.Handle) (e : types.Element) → specs.Lives self.old.slots h e
+            → (h.index ≡ handle.index → ⊥) → specs.Lives self.new.slots h e
+        }
+        ensures stays_gone { (h : types.Handle) → specs.Gone self.old.slots h → specs.Gone self.new.slots h }
+        ensures nothing { result ≡ None → self.new ≡ self.old }
+        spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+    {
+        let index = handle.index as usize;
+        if index >= self.slots.len() {
+            return None;
+        }
+        let slot = self.slots[index];
+        if slot.generation != handle.generation {
+            return None;
+        }
+        let Some(element) = slot.element else {
+            return None;
+        };
+        let generation = slot.generation + 1;
+        self.slots[index] = Slot { generation, element: None };
+        // A place whose generations are used up stays empty for ever, so an old handle can't match a new one.
+        if generation < u32::MAX && self.free_count < self.free.len() {
+            self.free[self.free_count] = handle.index;
+            self.free_count += 1;
+        }
+        Some(element)
+    }
+
+    /// Makes one more place. It gives false when all the numbers of places are used.
+    /// Memory: room for one more element.
+    pub fn grow(&mut self) -> bool
+        ensures others { (h : types.Handle) (e : types.Element) → specs.Lives self.old.slots h e → specs.Lives self.new.slots h e }
+        ensures room { result ≡ true → 0 < self.new.free_count }
+        ensures no_change { result ≡ false → self.new ≡ self.old }
+    {
+        let index = self.slots.len();
+        if index >= u32::MAX as usize {
+            return false;
+        }
+        self.slots.push(Slot { generation: 0, element: None });
+        self.free.push(0);
+        self.free[self.free_count] = index as u32;
+        self.free_count += 1;
+        true
+    }
+}

@@ -1,0 +1,66 @@
+# Deliberate bugs. Each one replaces `old`, which occurs once, with `new`.
+
+[[bug]]
+name = "old_handle_works"
+meaning = "a handle to a removed element finds the next one in its place"
+old = """        let slot = self.slots[index];
+        if slot.generation != handle.generation {
+            return None;
+        }
+        slot.element"""
+new = """        let slot = self.slots[index];
+        slot.element"""
+
+[[bug]]
+name = "same_generation"
+meaning = "a place is used again under the same generation"
+old = "let generation = slot.generation + 1;"
+new = "let generation = slot.generation;"
+
+[[bug]]
+name = "generation_wraps"
+meaning = "after 4 billion removals an old handle is valid again"
+old = "if generation < u32::MAX && self.free_count"
+new = "if self.free_count"
+
+[[bug]]
+name = "removed_stays"
+meaning = "a removed element can still be found"
+old = "self.slots[index] = Slot { generation, element: None };"
+new = "self.slots[index] = Slot { generation, element: Some(element) };"
+
+[[bug]]
+name = "remove_empties_first"
+meaning = "removing one element also removes the first one"
+old = "        Some(element)\n    }"
+new = "        self.slots[0].element = None;\n        Some(element)\n    }"
+
+[[bug]]
+name = "frees_wrong_place"
+meaning = "the place of another element counts as free"
+old = "self.free[self.free_count] = handle.index;"
+new = "self.free[self.free_count] = 0;"
+
+[[bug]]
+name = "frees_twice"
+meaning = "two elements get the same place"
+old = "        self.free_count -= 1;\n"
+new = ""
+
+[[bug]]
+name = "adds_disabled"
+meaning = "a new element isn't the one that was given"
+old = "element: Some(element) };\n        Some(Handle"
+new = "element: Some(Element { enabled: false, ..element }) };\n        Some(Handle"
+
+[[bug]]
+name = "grow_loses_all"
+meaning = "more room, but the elements are gone"
+old = "        self.slots.push(Slot"
+new = "        self.slots.clear();\n        self.slots.push(Slot"
+
+[[bug]]
+name = "add_allocates"
+meaning = "each new element copies the whole store"
+old = "        let index = self.free[self.free_count - 1];"
+new = "        let _copy = self.slots.to_vec();\n        let index = self.free[self.free_count - 1];"

@@ -1,0 +1,29 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌^◌
+from Rattle.tree.types use Element, Handle, Slot
+from native.List use get_elem?
+from std.List use List
+from std.Option use none, some
+from std.Path use ◌≡◌
+
+-- The handle finds this element.
+abbrev pub Lives : List Slot → Handle → Element → Type 0
+Lives slots handle element =
+  get_elem? slots handle.index ≡ some (record { generation = handle.generation; element = some element })
+
+-- The handle finds nothing, and no later element can get it: its place has a newer generation, which only grows.
+abbrev pub Gone : List Slot → Handle → Type 0
+Gone slots handle = (slot : Slot) × (get_elem? slots handle.index ≡ some slot) × handle.generation < slot.generation
+
+-- The first `count` numbers in `free` are places with no element, which have a generation left.
+abbrev pub AllEmpty : List Slot → List ℕ → ℕ → Type 0
+AllEmpty slots free count = (k i : ℕ) → k < count → get_elem? free k ≡ some i
+  → (slot : Slot) × (get_elem? slots i ≡ some slot) × (slot.element ≡ none) × slot.generation + 1 < 2 ^ 32
+
+-- None of them is there twice.
+abbrev pub AllOnce : List ℕ → ℕ → Type 0
+AllOnce free count = (j k i : ℕ) → j < count → k < count → get_elem? free j ≡ some i → get_elem? free k ≡ some i → j ≡ k
+
+-- Each element's place has a generation left for when it leaves.
+abbrev pub AllYoung : List Slot → Type 0
+AllYoung slots = (i : ℕ) (slot : Slot) (e : Element) → get_elem? slots i ≡ some slot → slot.element ≡ some e
+  → slot.generation + 1 < 2 ^ 32

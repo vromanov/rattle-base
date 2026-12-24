@@ -1,0 +1,219 @@
+-- What stays true of the places when one of them changes. Only lists and numbers are here.
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_end, at_front, same_or_not
+from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
+from Rattle.tree.types use Element, Handle, Slot
+from native.List use get_elem?, length, set
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub at_set : {A : Type 0} (xs : List A) (i : ℕ) (v : A) → i < length xs → get_elem? (set xs i v) i ≡ some v
+at_set [] i v inside = absurd omega
+at_set (_ ∷ _) zero v inside = refl
+at_set (_ ∷ xs) (suc i) v inside = at_set xs i v omega
+
+pub at_other : {A : Type 0} (xs : List A) (i j : ℕ) (v : A) → i ≢ j → get_elem? (set xs i v) j ≡ get_elem? xs j
+at_other [] i j v differ = refl
+at_other (_ ∷ _) zero zero v differ = absurd (differ refl)
+at_other (_ ∷ _) zero (suc j) v differ = refl
+at_other (_ ∷ _) (suc i) zero v differ = refl
+at_other (_ ∷ xs) (suc i) (suc j) v differ = at_other xs i j v (λ same. differ (omega same))
+
+pub length_set : {A : Type 0} (xs : List A) (i : ℕ) (v : A) → length (set xs i v) ≡ length xs
+length_set [] i v = refl
+length_set (_ ∷ _) zero v = refl
+length_set (_ ∷ xs) (suc i) v = ap suc (length_set xs i v)
+
+length_more : {A : Type 0} (xs : List A) (x : A) → length (xs ++ [ x ]) ≡ length xs + 1
+length_more [] x = refl
+length_more (_ ∷ xs) x = omega (length_more xs x)
+
+pub one_value : {A : Type 0} (it : Option A) (x y : A) → it ≡ some x → it ≡ some y → x ≡ y
+one_value it x y first second = grind only (first, second)
+
+pub not_both : {A : Type 0} (it : Option A) (x : A) → it ≡ none → it ≡ some x → ⊥
+not_both it x empty full = grind only (empty, full)
+
+abbrev pub Fits : List Slot → List ℕ → ℕ → Type 0
+Fits slots free count = (length free ≡ length slots) × (count ≤ length free)
+
+-- The first free place leaves the list, and gets an element.
+mod _ (slots : List Slot) (free : List ℕ) (count i : ℕ) (it : Slot) (e : Element)
+    (found : get_elem? slots i ≡ some it) (empty : AllEmpty slots free count) where
+
+  pub is_free : 0 < count → get_elem? free (count - 1) ≡ some i → (it.element ≡ none) × it.generation + 1 < 2 ^ 32
+  is_free some_left last =
+    let (slot, at_i, is_empty, is_young) = empty (count - 1) i omega last in
+    let same = one_value (get_elem? slots i) slot it at_i found in
+    (subst (λ s. s.element ≡ none) same is_empty, subst (λ s. s.generation + 1 < 2 ^ 32) same is_young)
+
+  pub add_empty : (now : Slot) → 0 < count → get_elem? free (count - 1) ≡ some i → AllOnce free count
+    → AllEmpty (set slots i now) free (count - 1)
+  add_empty now some_left last once k m small at_k =
+    let (slot, at_m, is_empty, is_young) = empty k m omega at_k in
+    let differ : i ≢ m =
+      λ same. absurd (omega (once k (count - 1) m omega omega at_k (last ∙ ap some same), small)) in
+    (slot, at_other slots i m now differ ∙ at_m, is_empty, is_young)
+
+  pub add_young : 0 < count → get_elem? free (count - 1) ≡ some i → AllYoung slots
+    → AllYoung (set slots i (record { generation = it.generation; element = some e }))
+  add_young some_left last young j slot x at_j has = elim (same_or_not i j) [
+      | inl same ↦
+        let now : Slot = record { generation = it.generation; element = some e } in
+        let is_now = one_value (get_elem? (set slots i now) j) now slot
+          (ap (get_elem? (set slots i now)) (sym same) ∙ at_set slots i now (at_bound slots i found)) at_j in
+        subst (λ s. s.generation + 1 < 2 ^ 32) is_now (is_free some_left last).1
+      | inr differ ↦ young j slot x (sym (at_other slots i j _ differ) ∙ at_j) has
+    ]
+
+  pub add_others : 0 < count → get_elem? free (count - 1) ≡ some i → (now : Slot) (h : Handle) (x : Element)
+    → Lives slots h x → Lives (set slots i now) h x
+  add_others some_left last now h x lives = elim (same_or_not i h.index) [
+      | inl same ↦
+        let is_it = one_value (get_elem? slots i) it _ found (ap (get_elem? slots) same ∙ lives) in
+        absurd (not_both it.element x (is_free some_left last).0 (ap (λ s. s.element) is_it))
+      | inr differ ↦ at_other slots i h.index now differ ∙ lives
+    ]
+
+-- A place keeps its generation or gets a higher one, so what is gone stays gone.
+pub stays_gone : (slots : List Slot) (i : ℕ) (it now : Slot) (h : Handle) → get_elem? slots i ≡ some it
+  → it.generation ≤ now.generation → Gone slots h → Gone (set slots i now) h
+stays_gone slots i it now h found grows (slot, at_h, older) = elim (same_or_not i h.index) [
+    | inl same ↦
+      let is_it = one_value (get_elem? slots i) it slot found (ap (get_elem? slots) same ∙ at_h) in
+      ( now
+      , ap (get_elem? (set slots i now)) (sym same) ∙ at_set slots i now (at_bound slots i found)
+      , omega (ap (λ s. s.generation) is_it, older, grows)
+      )
+    | inr differ ↦ (slot, at_other slots i h.index now differ ∙ at_h, older)
+  ]
+
+-- An element leaves its place `i`, whose generation grows.
+mod _ (slots : List Slot) (free : List ℕ) (count i generation : ℕ) (it : Slot) (e : Element)
+    (found : get_elem? slots i ≡ some it) (has : it.element ≡ some e) (empty : AllEmpty slots free count) where
+
+  abbrev left : Slot
+  left = record { generation = generation; element = none }
+
+  not_free : (k : ℕ) → k < count → get_elem? free k ≡ some i → ⊥
+  not_free k small at_k =
+    let (slot, at_i, is_empty, _) = empty k i small at_k in
+    let same = one_value (get_elem? slots i) slot it at_i found in
+    not_both it.element e (subst (λ s. s.element ≡ none) same is_empty) has
+
+  pub remove_young : AllYoung slots → AllYoung (set slots i (record { generation = generation; element = none }))
+  remove_young young j slot x at_j full = elim (same_or_not i j) [
+      | inl same ↦
+        let is_left = one_value (get_elem? (set slots i left) j) left slot
+          (ap (get_elem? (set slots i left)) (sym same) ∙ at_set slots i left (at_bound slots i found)) at_j in
+        absurd (not_both slot.element x (sym (ap (λ s. s.element) is_left)) full)
+      | inr differ ↦ young j slot x (sym (at_other slots i j _ differ) ∙ at_j) full
+    ]
+
+  -- The place isn't used again.
+  pub retire_empty : AllEmpty (set slots i (record { generation = generation; element = none })) free count
+  retire_empty k m small at_k =
+    let (slot, at_m, is_empty, is_young) = empty k m small at_k in
+    let differ : i ≢ m = λ same. not_free k small (at_k ∙ ap some (sym same)) in
+    (slot, at_other slots i m _ differ ∙ at_m, is_empty, is_young)
+
+  -- The place goes to the end of the free ones.
+  pub free_empty : count < length free → generation + 1 < 2 ^ 32
+    → AllEmpty (set slots i (record { generation = generation; element = none })) (set free count i) (count + 1)
+  free_empty room young k m small at_k = elim (same_or_not count k) [
+      | inl same ↦
+        let is_i = one_value (get_elem? (set free count i) k) i m
+          (ap (get_elem? (set free count i)) (sym same) ∙ at_set free count i room) at_k in
+        (left, ap (get_elem? (set slots i left)) (sym is_i) ∙ at_set slots i left (at_bound slots i found), refl, young)
+      | inr differ ↦ retire_empty k m omega (sym (at_other free count k i differ) ∙ at_k)
+    ]
+
+  pub free_once : count < length free → AllOnce free count → AllOnce (set free count i) (count + 1)
+  free_once room once j k m j_small k_small at_j at_k = elim (same_or_not count j) [
+      | inl j_last ↦ elim (same_or_not count k) [
+        | inl k_last ↦ sym j_last ∙ k_last
+        | inr k_before ↦ absurd (not_free k omega (before k k_before at_k ∙ ap some (sym (is_last j j_last at_j))))
+      ]
+      | inr j_before ↦ elim (same_or_not count k) [
+        | inl k_last ↦ absurd (not_free j omega (before j j_before at_j ∙ ap some (sym (is_last k k_last at_k))))
+        | inr k_before ↦ once j k m omega omega (before j j_before at_j) (before k k_before at_k)
+      ]
+    ]
+    where
+      before : (n : ℕ) → count ≢ n → get_elem? (set free count i) n ≡ some m → get_elem? free n ≡ some m
+      before n differ at_n = sym (at_other free count n i differ) ∙ at_n
+      is_last : (n : ℕ) → count ≡ n → get_elem? (set free count i) n ≡ some m → i ≡ m
+      is_last n same at_n = one_value (get_elem? (set free count i) n) i m
+        (ap (get_elem? (set free count i)) (sym same) ∙ at_set free count i room) at_n
+
+-- One more place, which is empty, and its number goes to the end of the free ones.
+mod _ (slots : List Slot) (free : List ℕ) (count : ℕ) (fits : Fits slots free count) (empty : AllEmpty slots free count) where
+
+  abbrev fresh : Slot
+  fresh = record { generation = 0; element = none }
+
+  abbrev numbers : List ℕ
+  numbers = set (free ++ [ 0 ]) count (length slots)
+
+  room : count < length (free ++ [ 0 ])
+  room = omega (length_more free 0, fits)
+
+  -- What the longer list says of a number that was there before, and of the new one.
+  before : (k m : ℕ) → k < count → get_elem? numbers k ≡ some m → get_elem? free k ≡ some m
+  before k m small at_k =
+    sym (at_front free [ 0 ] k (omega (small, fits)))
+    ∙ sym (at_other (free ++ [ 0 ]) count k (length slots) (λ same. omega (same, small))) ∙ at_k
+
+  is_new : (k m : ℕ) → count ≡ k → get_elem? numbers k ≡ some m → length slots ≡ m
+  is_new k m same at_k = one_value (get_elem? numbers k) (length slots) m
+    (ap (get_elem? numbers) (sym same) ∙ at_set (free ++ [ 0 ]) count (length slots) room) at_k
+
+  not_new : (k : ℕ) → k < count → get_elem? free k ≡ some (length slots) → ⊥
+  not_new k small at_k = let (slot, at_i, _, _) = empty k (length slots) small at_k in
+    omega (at_bound slots (length slots) at_i)
+
+  pub grow_fits : Fits (slots ++ [ record { generation = 0; element = none } ]) numbers (count + 1)
+  grow_fits =
+    ( omega (length_set (free ++ [ 0 ]) count (length slots), length_more free 0, length_more slots fresh, fits)
+    , omega (length_set (free ++ [ 0 ]) count (length slots), room)
+    )
+
+  pub grow_empty : AllEmpty (slots ++ [ record { generation = 0; element = none } ]) numbers (count + 1)
+  grow_empty k m small at_k = elim (same_or_not count k) [
+      | inl same ↦
+        (fresh, ap (get_elem? (slots ++ [ fresh ])) (sym (is_new k m same at_k)) ∙ at_end slots fresh, refl, omega)
+      | inr differ ↦
+        let (slot, at_m, is_empty, is_young) = empty k m omega (before k m omega at_k) in
+        (slot, at_front slots [ fresh ] m (at_bound slots m at_m) ∙ at_m, is_empty, is_young)
+    ]
+
+  pub grow_once : AllOnce free count → AllOnce numbers (count + 1)
+  grow_once once j k m j_small k_small at_j at_k = elim (same_or_not count j) [
+      | inl j_last ↦ elim (same_or_not count k) [
+        | inl k_last ↦ sym j_last ∙ k_last
+        | inr k_before ↦ absurd (not_new k omega (before k m omega at_k ∙ ap some (sym (is_new j m j_last at_j))))
+      ]
+      | inr j_before ↦ elim (same_or_not count k) [
+        | inl k_last ↦ absurd (not_new j omega (before j m omega at_j ∙ ap some (sym (is_new k m k_last at_k))))
+        | inr k_before ↦ once j k m omega omega (before j m omega at_j) (before k m omega at_k)
+      ]
+    ]
+
+  pub grow_young : AllYoung slots → AllYoung (slots ++ [ record { generation = 0; element = none } ])
+  grow_young young i slot x at_i full =
+    let cases : (i < length slots) ⊎ (length slots ≤ i) = omega in elim cases [
+      | inl low ↦ young i slot x (sym (at_front slots [ fresh ] i low) ∙ at_i) full
+      | inr high ↦
+        let last : i ≡ length slots =
+          omega (high, at_bound (slots ++ [ fresh ]) i at_i, length_more slots fresh) in
+        let is_fresh = one_value (get_elem? (slots ++ [ fresh ]) i) fresh slot
+          (ap (get_elem? (slots ++ [ fresh ])) last ∙ at_end slots fresh) at_i in
+        absurd (not_both slot.element x (sym (ap (λ s. s.element) is_fresh)) full)
+    ]
+
+-- A list that was written through a borrowed slice.
+pub written : {A : Type 0} (old new before after : List A) (i : ℕ) (v : A)
+  → before ≡ old → after ≡ new → after ≡ set before i v → new ≡ set old i v
+written old new before after i v is_old is_new is_set = sym is_new ∙ is_set ∙ ap (λ it. set it i v) is_old
