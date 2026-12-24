@@ -1,0 +1,54 @@
+# Deliberate bugs. Each one replaces `old`, which occurs once, with `new`.
+
+[[bug]]
+name = "strict_test"
+meaning = "an equal item counts as too small"
+file = "src/main.rt"
+old = "if items[middle] < key {"
+new = "if items[middle] <= key {"
+
+[[bug]]
+name = "skips_one"
+meaning = "the search skips an item"
+file = "src/main.rt"
+old = "high = middle;"
+new = "high = middle - 1;"
+
+[[bug]]
+name = "never_ends"
+meaning = "the search can stand still"
+file = "src/main.rt"
+old = "low = middle + 1;"
+new = "low = middle;"
+
+[[bug]]
+name = "reads_past_end"
+meaning = "the search starts one item too far"
+file = "src/main.rt"
+old = "let mut high = items.len();"
+new = "let mut high = items.len() + 1;"
+
+[[bug]]
+name = "sorted_off_by_one"
+meaning = "the last item is never compared"
+file = "src/main.rt"
+old = "while i < items.len() {"
+new = "while i + 1 < items.len() {"
+
+[[bug]]
+name = "main_wrong_code"
+meaning = "the program ends with the wrong exit code"
+file = "src/main.rt"
+old = '''
+println!("{key} is at index {at}");
+        0'''
+new = '''
+println!("{key} is at index {at}");
+        1'''
+
+[[bug]]
+name = "main_wrong_text"
+meaning = "the program prints the wrong index"
+file = "src/main.rt"
+old = "println!(\"{key} is at index {at}\");"
+new = "println!(\"{key} is at index {}\", at / 2);"
