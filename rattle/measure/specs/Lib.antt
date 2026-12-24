@@ -1,0 +1,14 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.measure.types use Summary
+from native.List use get_elem?, length
+from std.List use List
+from std.Option use some
+from std.Path use ◌≡◌
+
+abbrev pub Ordered : List ℕ → Type 0
+Ordered times = (i j one other : ℕ) → i < j → get_elem? times i ≡ some one → get_elem? times j ≡ some other → one ≤ other
+
+-- The first, the middle and the last one of a list in order.
+abbrev pub Picked : List ℕ → Summary → Type 0
+Picked times summary = (get_elem? times 0 ≡ some summary.least) × (get_elem? times (length times / 2) ≡ some summary.middle)
+  × (get_elem? times (length times - 1) ≡ some summary.most)

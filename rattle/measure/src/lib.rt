@@ -1,0 +1,27 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! What several measurements of the same work say together.
+
+ghost { from std.List use Perm };
+
+#[derive(Clone, Copy)]
+pub struct Summary {
+    pub least: u64,
+    /// Half of the measurements are not above it, and half are not below it. A single slow run doesn't move it.
+    pub middle: u64,
+    pub most: u64,
+}
+
+/// Puts the measurements in order, and gives the least, the middle and the largest one.
+/// Steps: those of the sort.
+/// Memory: none.
+pub fn summary(times: &mut [u64]) -> Summary
+    requires { 0 < length times.old }
+    ensures same { Perm times.old times.new }
+    ensures ordered { specs.Ordered times.new }
+    ensures picked { specs.Picked times.new result }
+{
+    times.sort_unstable();
+    Summary { least: times[0], middle: times[times.len() / 2], most: times[times.len() - 1] }
+}

@@ -1,0 +1,43 @@
+# Deliberate bugs. Each one replaces `old`, which occurs once, with `new`.
+
+[[bug]]
+name = "not_sorted"
+meaning = "the middle is whichever run came in the middle"
+old = "times.sort_unstable();"
+new = ""
+
+[[bug]]
+name = "middle_is_next"
+meaning = "the middle is one place too far, and with one run it is outside of the list"
+old = "times[times.len() / 2]"
+new = "times[times.len() / 2 + 1]"
+
+[[bug]]
+name = "middle_is_least"
+meaning = "each program looks as fast as its best run"
+old = "middle: times[times.len() / 2]"
+new = "middle: times[0]"
+
+[[bug]]
+name = "most_is_least"
+meaning = "slow runs are hidden"
+old = "most: times[times.len() - 1]"
+new = "most: times[0]"
+
+[[bug]]
+name = "most_outside"
+meaning = "the place behind the last one is read"
+old = "times[times.len() - 1]"
+new = "times[times.len()]"
+
+[[bug]]
+name = "all_the_same"
+meaning = "a lazy answer: all runs are made equal, so they are in order"
+old = "times.sort_unstable();"
+new = "let mut i = 0; while i < times.len() { times[i] = times[0]; i += 1; }"
+
+[[bug]]
+name = "copies"
+meaning = "the times are copied, sorted there, and stay as they were"
+old = "times.sort_unstable();"
+new = "let mut other = times.to_vec(); other.sort_unstable(); let times = other;"
