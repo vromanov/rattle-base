@@ -1,0 +1,78 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Numbers and sizes as text in UTF-16, added to the end of a list that the caller keeps.
+
+/// Adds a text of bytes, such as `b" files"`. Each byte is one unit, which is right for ASCII.
+/// Steps: one for each byte.
+/// Memory: a unit for each byte.
+pub fn push_ascii(out: &mut Vec<u16>, text: &[u8])
+    ensures { out.new ≡ out.old ++ text.now }
+{
+    for &byte in text {
+        out.push(byte as u16);
+    }
+}
+
+/// Adds a number in decimal digits.
+/// Steps: one for each digit.
+/// Memory: a unit for each digit.
+pub fn push_number(out: &mut Vec<u16>, number: u64)
+    ensures { specs.AddsNumber number out.old out.new }
+{
+    let mut digits = [0u16; 20];
+    let mut at = 20;
+    let mut rest = number;
+    loop {
+        at -= 1;
+        digits[at] = 48 + (rest % 10) as u16;
+        rest = rest / 10;
+        if rest == 0 {
+            break;
+        }
+    }
+    out.extend_from_slice(&digits[at..]);
+}
+
+/// A size in tenths of a unit: 0 is bytes, 1 KB, 2 MB, 3 GB and 4 TB.
+#[derive(Clone, Copy)]
+struct Measured {
+    tenths: u64,
+    unit: u32,
+}
+
+/// Rounds down to a tenth of the largest unit of which there is at least one.
+/// Steps: at most four.
+fn measured(bytes: u64) -> Measured
+    ensures { specs.Measures bytes result.tenths result.unit }
+    spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
+{
+    let mut tenths = bytes as u128 * 10;
+    let mut unit = 0;
+    while tenths >= 10240 && unit < 4 {
+        tenths = tenths / 1024;
+        unit += 1;
+    }
+    Measured { tenths: tenths as u64, unit }
+}
+
+/// Adds a size as people read it, such as `512 B` or `12.4 GB`.
+/// Steps: at most 26.
+/// Memory: at most 9 units.
+pub fn push_size(out: &mut Vec<u16>, bytes: u64)
+    ensures { specs.AddsSize bytes out.old out.new }
+{
+    let size = measured(bytes);
+    push_number(out, size.tenths / 10);
+    if size.unit != 0 {
+        out.push(46);
+        out.push(48 + (size.tenths % 10) as u16);
+    }
+    match size.unit {
+        0 => push_ascii(out, b" B"),
+        1 => push_ascii(out, b" KB"),
+        2 => push_ascii(out, b" MB"),
+        3 => push_ascii(out, b" GB"),
+        _ => push_ascii(out, b" TB"),
+    }
+}

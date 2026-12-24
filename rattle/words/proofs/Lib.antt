@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Digits
+
+from Prim.Native.Nat use ℕ, zero, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.words.crate.needs use push_ascii-loop-byte-preserved-goal, push_ascii-returns-goal, push_number-loop-rest-preserved-goal,
+  push_number-returns-goal, push_size-returns-goal
+use Rattle.words.crate.proofs.Digits as digits
+from Rattle.words.specs use AreDigits, IsShort, reads_from, unit_name
+from native.Bool use eqb, eqb-eq-false_iff, eqb-eq-true_iff
+from native.List use drop, get_elem?, length, length-drop, length-set, set
+from std.Bool use cond
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub push_ascii-loop-byte-preserved {𝓁} : push_ascii-loop-byte-preserved-goal {𝓁}
+push_ascii-loop-byte-preserved known =
+  let byte = known.in-Some.field-0.now in
+  let is_next : known.loop-byte.byte-iterator ≡ (byte ∷ known.borrow-next.new) =
+    grind (default_tactic, known.next.ensures.value, known.in-Some.is) in
+  ap (λ list. list ++ known.borrow-next.new) known.push.ensures.value
+    ∙ append_assoc known.loop-byte.out [ byte ] known.borrow-next.new
+    ∙ ap (λ list. known.loop-byte.out ++ list) (sym is_next) ∙ known.loop-byte.invariant
+
+pub push_ascii-returns {𝓁} : push_ascii-returns-goal {𝓁}
+push_ascii-returns known =
+  let is_end : known.loop-byte.byte-iterator ≡ [] = grind (default_tactic, known.next.ensures.value, known.in-None.is) in
+  known.end-out ∙ sym (append-nil known.loop-byte.out) ∙ ap (λ list. known.loop-byte.out ++ list) (sym is_end) ∙ known.loop-byte.invariant
+
+pub push_number-loop-rest-preserved {𝓁} : push_number-loop-rest-preserved-goal {𝓁}
+push_number-loop-rest-preserved known =
+  let at = known.loop-rest.at in
+  let rest = known.loop-rest.rest in
+  let (few, some_place, room, long, reads, are, more) = known.loop-rest.invariant in
+  let next : known.at.result + 1 ≡ at = omega (known.at.is, some_place) in
+  let less : known.rest.result < 10 ^ known.at.result =
+    omega (known.rest.is, digits.smaller rest known.at.result at next room) in
+  let front = digits.in_front known.loop-rest.digits known.at.result at (48 + rest % 10) next (omega (few, long)) in
+  ( omega (next, few)
+  , (let cases : (known.at.result ≡ 0) ⊎ (1 ≤ known.at.result) = omega in elim cases [
+      | inl none_left ↦ absurd (omega (known.if-rest-eq0.is, subst (λ n. known.rest.result < 10 ^ n) none_left less))
+      | inr fine ↦ fine
+    ])
+  , less
+  , length-set known.loop-rest.digits known.at.result (48 + rest % 10) ∙ long
+  , ap (reads_from known.rest.result) front ∙ ap (λ n. reads_from n ((48 + rest % 10) ∷ drop at known.loop-rest.digits)) known.rest.is
+      ∙ digits.reads_on rest (drop at known.loop-rest.digits) ∙ reads
+  , subst AreDigits (sym front) (digits.one_digit_more (48 + rest % 10) (drop at known.loop-rest.digits) omega omega are)
+  , (λ _. omega known.if-rest-eq0.is)
+  )
+
+pub push_number-returns {𝓁} : push_number-returns-goal {𝓁}
+push_number-returns known =
+  let at = known.loop-rest.at in
+  let rest = known.loop-rest.rest in
+  let tail = drop at known.loop-rest.digits in
+  let digit = 48 + rest % 10 in
+  let (few, some_place, room, long, reads, are, more) = known.loop-rest.invariant in
+  let next : known.at.result + 1 ≡ at = omega (known.at.is, some_place) in
+  let front = digits.in_front known.loop-rest.digits known.at.result at digit next (omega (few, long)) in
+  let last : rest / 10 ≡ 0 = sym known.rest.is ∙ known.if-rest-eq0.is in
+  ( digit ∷ tail
+  , grind (default_tactic, known.extend_from_slice.ensures.value, known.index.ensures.value, front)
+  , ( ap (λ n. reads_from n (digit ∷ tail)) (sym last) ∙ digits.reads_on rest tail ∙ reads
+    , digits.one_digit_more digit tail omega omega are
+    , omega
+    , (let cases : (at < 20) ⊎ (at ≡ 20) = omega few in elim cases [
+        | inl several ↦ inr (λ first at_0 is_zero.
+          let same : first ≡ digit = grind only at_0 in absurd (omega (same, is_zero, last, more several)))
+        | inr only_one ↦ inl (omega (length-drop at known.loop-rest.digits, long, only_one))
+      ])
+    )
+  )
+
+pub push_size-returns {𝓁} : push_size-returns-goal {𝓁}
+push_size-returns known =
+  let size = known.measured-size.result in
+  let measures = known.measured-size.ensures.value in
+  let (whole, is_whole, is_number) = known.push_number.ensures.value in
+  let front = known.args.out.old ++ whole in
+  let tenth = 48 + size.tenths % 10 in
+  let is_out : known.if-unit-ne0.out ≡ front ++ cond (eqb size.unit 0) [] [ 46, tenth ] = elim known.if-unit-ne0.branch [
+      | inl way ↦
+        way.out-is ∙ way.push-then-unit-ne0.ensures.value ∙ ap (λ list. list ++ [ tenth ]) way.push.ensures.value
+          ∙ append_assoc known.borrow-push_number.new [ 46 ] [ tenth ] ∙ ap (λ list. list ++ [ 46, tenth ]) is_whole
+          ∙ ap (λ yes. front ++ cond yes [] [ 46, tenth ]) (sym ((eqb-eq-false_iff size.unit 0).1 way.if-unit-ne0.is))
+      | inr way ↦
+        way.out-is ∙ is_whole ∙ sym (append-nil front)
+          ∙ ap (λ yes. front ++ cond yes [] [ 46, tenth ]) (sym ((eqb-eq-true_iff size.unit 0).1 way.if-unit-ne0.is))
+    ] in
+  let is_named : known.args.out.new ≡ known.if-unit-ne0.out ++ unit_name size.unit = elim known.match-unit.branch [
+      | inl way ↦ way.push_ascii.ensures.value ∙ ap (λ n. known.if-unit-ne0.out ++ unit_name n) (sym way.in_0.is)
+      | inr (inl way) ↦ way.push_ascii-in_1.ensures.value ∙ ap (λ n. known.if-unit-ne0.out ++ unit_name n) (sym way.in_1.is)
+      | inr (inr (inl way)) ↦ way.push_ascii-in_2.ensures.value ∙ ap (λ n. known.if-unit-ne0.out ++ unit_name n) (sym way.in_2.is)
+      | inr (inr (inr (inl way))) ↦ way.push_ascii-in_3.ensures.value ∙ ap (λ n. known.if-unit-ne0.out ++ unit_name n) (sym way.in_3.is)
+      | inr (inr (inr (inr way))) ↦
+        let last : size.unit ≡ 4 = grind (default_tactic, way.in_default.is, measures.0) in
+        way.push_ascii-in_default.ensures.value ∙ ap (λ n. known.if-unit-ne0.out ++ unit_name n) (sym last)
+    ] in
+  (size.tenths, size.unit, whole, measures, is_number, is_named ∙ ap (λ list. list ++ unit_name size.unit) is_out)
