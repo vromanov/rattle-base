@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.bisect.crate.needs use is_sorted-returns-clause-sorted-goal, lower_bound-loop-low-init-goal,
+  lower_bound-overflow_add-looks-goal
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The loop ended, so the part that is in order is the whole list.
+pub is_sorted-returns-clause-sorted {𝓁} : is_sorted-returns-clause-sorted-goal {𝓁}
+is_sorted-returns-clause-sorted known _ i j x y order at_i at_j =
+  known.loop-i.invariant.1 i j x y order
+    (omega (at_bound known.args.items.now j at_j, known.len.ensures.value, known.loop-i-test.is)) at_i at_j
+
+-- At the start nothing is before `low`, and nothing is from `high` on.
+pub lower_bound-loop-low-init {𝓁} : lower_bound-loop-low-init-goal {𝓁}
+lower_bound-loop-low-init known = (
+    omega,
+    omega known.len-high.ensures.value,
+    (λ i x before at_i. absurd omega),
+    (λ i x after at_i. absurd (omega (at_bound known.args.items.now i at_i, known.len-high.ensures.value, after))),
+    omega known.len-high.ensures.value,
+    omega
+  )
+
+below_power : (k : ℕ) → k < 2 ^ k
+below_power zero = omega
+below_power (suc k) = omega (below_power k)
+
+-- A list is too short for that many looks.
+pub lower_bound-overflow_add-looks {𝓁} : lower_bound-overflow_add-looks-goal {𝓁}
+lower_bound-overflow_add-looks known = omega (
+    below_power known.loop-low.looks, known.loop-low.invariant.5, known.ranges.items-length, known.wide_words.address_space
+  )
