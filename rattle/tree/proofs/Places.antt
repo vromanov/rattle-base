@@ -1,6 +1,7 @@
 -- What stays true of the places when one of them changes. Only lists and numbers are here.
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_end, at_front, same_or_not
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_end, at_front, has_some, same_or_not
+from Rattle.tree.crate.proofs.Counting use at_most
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
 from Rattle.tree.types use Element, Handle, Slot
 from native.List use get_elem?, length, set
@@ -90,6 +91,15 @@ stays_gone slots i it now h found grows (slot, at_h, older) = elim (same_or_not 
     | inr differ ↦ (slot, at_other slots i h.index now differ ∙ at_h, older)
   ]
 
+abbrev number : Option ℕ → ℕ
+number none = 0
+number (some x) = x
+
+-- `i`, and then the numbers in `free`.
+abbrev with_free : List ℕ → ℕ → ℕ → ℕ
+with_free free i zero = i
+with_free free i (suc k) = number (get_elem? free k)
+
 -- An element leaves its place `i`, whose generation grows.
 mod _ (slots : List Slot) (free : List ℕ) (count i generation : ℕ) (it : Slot) (e : Element)
     (found : get_elem? slots i ≡ some it) (has : it.element ≡ some e) (empty : AllEmpty slots free count) where
@@ -102,6 +112,26 @@ mod _ (slots : List Slot) (free : List ℕ) (count i generation : ℕ) (it : Slo
     let (slot, at_i, is_empty, _) = empty k i small at_k in
     let same = one_value (get_elem? slots i) slot it at_i found in
     not_both it.element e (subst (λ s. s.element ≡ none) same is_empty) has
+
+  -- The free places and `i` are distinct places, so the list of free places has room for `i`.
+  pub has_room : Fits slots free count → AllOnce free count → count < length free
+  has_room fits once =
+    let all : suc count ≤ length slots = at_most (length slots) (suc count) (with_free free i) below distinct in
+    omega (all, fits.0)
+    where
+      listed : (k : ℕ) → k < count → get_elem? free k ≡ some (with_free free i (suc k))
+      listed k small =
+        let (x, at_k) = has_some free k (omega (small, fits.1)) in at_k ∙ ap (λ it. some (number it)) (sym at_k)
+      below : (k : ℕ) → k < suc count → with_free free i k < length slots
+      below zero _ = at_bound slots i found
+      below (suc k) small =
+        let (slot, at_place, _, _) = empty k _ omega (listed k omega) in at_bound slots _ at_place
+      distinct : (j k : ℕ) → j < suc count → k < suc count → with_free free i j ≡ with_free free i k → j ≡ k
+      distinct zero zero _ _ _ = refl
+      distinct zero (suc k) _ small same = absurd (not_free k omega (listed k omega ∙ ap some (sym same)))
+      distinct (suc j) zero small _ same = absurd (not_free j omega (listed j omega ∙ ap some same))
+      distinct (suc j) (suc k) j_small k_small same =
+        ap suc (once j k _ omega omega (listed j omega ∙ ap some same) (listed k omega))
 
   pub remove_young : AllYoung slots → AllYoung (set slots i (record { generation = generation; element = none }))
   remove_young young j slot x at_j full = elim (same_or_not i j) [

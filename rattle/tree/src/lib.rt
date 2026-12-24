@@ -91,6 +91,11 @@ impl Elements {
             → (h.index ≡ handle.index → ⊥) → specs.Lives self.new.slots h e
         }
         ensures stays_gone { (h : types.Handle) → specs.Gone self.old.slots h → specs.Gone self.new.slots h }
+        ensures again {
+            (e : types.Element) → specs.Lives self.old.slots handle e → handle.generation + 1 < 2 ^ 32 - 1
+            → (self.new.free_count ≡ self.old.free_count + 1)
+              × (item_at self.new.free self.old.free_count ≡ Some handle.index)
+        }
         ensures nothing { result ≡ None → self.new ≡ self.old }
         spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
     {
@@ -108,7 +113,7 @@ impl Elements {
         let generation = slot.generation + 1;
         self.slots[index] = Slot { generation, element: None };
         // A place whose generations are used up stays empty for ever, so an old handle can't match a new one.
-        if generation < u32::MAX && self.free_count < self.free.len() {
+        if generation < u32::MAX {
             self.free[self.free_count] = handle.index;
             self.free_count += 1;
         }

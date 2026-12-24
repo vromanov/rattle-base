@@ -1,0 +1,40 @@
+-- Distinct numbers below `n` are at most `n`. The library has `Nodup-range` and `Subperm` only for the numbers of `std.Nat`.
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+-- `value`, but `last` stands in for `top`.
+abbrev lowered : (value last top : ℕ) → (value ≡ top) ⊎ (value ≢ top) → ℕ
+lowered value last top (inl _) = last
+lowered value last top (inr _) = value
+
+lowered_below : (value last top : ℕ) (which : (value ≡ top) ⊎ (value ≢ top)) → value < suc top → last < suc top
+  → value ≢ last → lowered value last top which < top
+lowered_below value last top (inl is_top) small last_small differ =
+  let last_differs : last ≢ top = λ same. differ (is_top ∙ sym same) in
+  omega (last_small, last_differs)
+lowered_below value last top (inr not_top) small last_small differ = omega (small, not_top)
+
+lowered_once : (one other last top : ℕ) (a : (one ≡ top) ⊎ (one ≢ top)) (b : (other ≡ top) ⊎ (other ≢ top))
+  → one ≢ last → other ≢ last → lowered one last top a ≡ lowered other last top b → one ≡ other
+lowered_once one other last top (inl a) (inl b) _ _ _ = a ∙ sym b
+lowered_once one other last top (inl a) (inr b) _ differ same = absurd (differ (sym same))
+lowered_once one other last top (inr a) (inl b) differ _ same = absurd (differ same)
+lowered_once one other last top (inr a) (inr b) _ _ same = same
+
+-- The first `count` values of `f` are distinct and below `n`.
+pub at_most : (n count : ℕ) (f : ℕ → ℕ) → ((k : ℕ) → k < count → f k < n)
+  → ((j k : ℕ) → j < count → k < count → f j ≡ f k → j ≡ k) → count ≤ n
+at_most n zero f below once = omega
+at_most zero (suc count) f below once = absurd (omega (below 0 omega))
+at_most (suc n) (suc count) f below once =
+  let not_last : (k : ℕ) → k < count → f k ≢ f count =
+    λ k small same. absurd (omega (once k count omega omega same, small)) in
+  let fewer : count ≤ n = at_most n count (λ k. lowered (f k) (f count) n (same_or_not (f k) n))
+    (λ k small. lowered_below (f k) (f count) n (same_or_not (f k) n) (below k omega) (below count omega)
+      (not_last k small))
+    (λ j k j_small k_small same. once j k omega omega
+      (lowered_once (f j) (f k) (f count) n (same_or_not (f j) n) (same_or_not (f k) n)
+        (not_last j j_small) (not_last k k_small) same)) in
+  omega fewer

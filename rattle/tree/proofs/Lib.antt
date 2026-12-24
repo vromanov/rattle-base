@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Counting
 pub mod Places
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
@@ -9,9 +10,11 @@ from Rattle.tree.crate.needs use impl-Elements-add-in_bounds-value-2-goal, impl-
   impl-Elements-add-invariant_of-self-goal, impl-Elements-add-returns-clause-lives-goal,
   impl-Elements-add-returns-clause-others-goal, impl-Elements-add-returns-clause-stays_gone-goal,
   impl-Elements-get-returns-then-index-len-clause-missing-goal, impl-Elements-grow-invariant_of-self-goal,
-  impl-Elements-grow-returns-clause-others-goal, impl-Elements-remove-invariant_of-self-goal,
+  impl-Elements-grow-returns-clause-others-goal, impl-Elements-remove-in_bounds-value-3-goal,
+  impl-Elements-remove-invariant_of-self-goal, impl-Elements-remove-returns-clause-again-goal,
   impl-Elements-remove-returns-clause-gone-goal, impl-Elements-remove-returns-clause-others-goal,
-  impl-Elements-remove-returns-clause-stays_gone-goal, impl-Elements-remove-returns-then-index-len-clause-gone-goal
+  impl-Elements-remove-returns-clause-stays_gone-goal, impl-Elements-remove-returns-then-index-len-clause-again-goal,
+  impl-Elements-remove-returns-then-index-len-clause-gone-goal
 use Rattle.tree.crate.proofs.Places as places
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
 from Rattle.tree.types use Element, Handle, Slot
@@ -32,6 +35,12 @@ impl-Elements-get-returns-then-index-len-clause-missing known e _ lives = omega 
 
 pub impl-Elements-remove-returns-then-index-len-clause-gone {𝓁} : impl-Elements-remove-returns-then-index-len-clause-gone-goal {𝓁}
 impl-Elements-remove-returns-then-index-len-clause-gone known e lives = absurd (omega (
+    at_bound known.args.self.old.slots known.args.handle.index lives, known.if-index-len.is, known.len.ensures.value,
+    known.index.is
+  ))
+
+pub impl-Elements-remove-returns-then-index-len-clause-again {𝓁} : impl-Elements-remove-returns-then-index-len-clause-again-goal {𝓁}
+impl-Elements-remove-returns-then-index-len-clause-again known e lives _ = absurd (omega (
     at_bound known.args.self.old.slots known.args.handle.index lives, known.if-index-len.is, known.len.ensures.value,
     known.index.is
   ))
@@ -129,6 +138,19 @@ impl-Elements-add-returns-clause-stays_gone known h gone =
 
 -- ---- remove: the place gets a higher generation and no element
 
+pub impl-Elements-remove-in_bounds-value-3 {𝓁} : impl-Elements-remove-in_bounds-value-3-goal {𝓁}
+impl-Elements-remove-in_bounds-value-3 known =
+  let old = known.args.self.old in
+  let holds = known.ranges.self-invariant in
+  let i = known.args.handle.index in
+  let found : get_elem? old.slots i ≡ some known.element-value.value =
+    ap (λ it. get_elem? it i) (sym known.deref-slot.ensures.value)
+    ∙ ap (get_elem? known.deref-slot.result.now) (sym known.index.is) ∙ known.element-value.is in
+  let room : old.free_count < length old.free =
+    places.has_room old.slots old.free old.free_count i known.generation.result known.element-value.value
+      known.in-Some.field-0 found known.in-Some.is holds.empty holds.fits holds.once in
+  omega (room, ap length known.deref_mut-then-generation-lt4294967295.ensures.before)
+
 pub impl-Elements-remove-invariant_of-self {𝓁} : impl-Elements-remove-invariant_of-self-goal {𝓁}
 impl-Elements-remove-invariant_of-self known =
   let old = known.args.self.old in
@@ -146,17 +168,18 @@ impl-Elements-remove-invariant_of-self known =
     ∙ ap (λ it. set old.slots it now) known.index.is in
   let same_length : length known.borrow-deref_mut.new ≡ length old.slots =
     ap length is_now ∙ places.length_set old.slots i now in
-  let after = known.after-if-generation-lt4294967295 in
+  let after = known.if-generation-lt4294967295 in
   let young : AllYoung known.borrow-deref_mut.new = subst AllYoung (sym is_now)
     (places.remove_young old.slots old.free old.free_count i generation it known.in-Some.field-0 found
       known.in-Some.is holds.empty holds.young) in
   elim after.branch [
     | inl way ↦
       let room : old.free_count < length old.free =
-        omega (way.if-free_count-len.is, way.len-then-generation-lt4294967295.ensures.value) in
+        places.has_room old.slots old.free old.free_count i generation it known.in-Some.field-0 found known.in-Some.is
+          holds.empty holds.fits holds.once in
       let is_free : after.self-free ≡ set old.free old.free_count i = way.self-free-is
-        ∙ places.written old.free way.borrow-deref_mut-then-free_count-len.new _ _ old.free_count i
-          way.deref_mut-then-free_count-len.ensures.before way.deref_mut-then-free_count-len.ensures.after
+        ∙ places.written old.free way.borrow-deref_mut-then-generation-lt4294967295.new _ _ old.free_count i
+          way.deref_mut-then-generation-lt4294967295.ensures.before way.deref_mut-then-generation-lt4294967295.ensures.after
           way.end-value-2 in
       let count = way.self-free_count-is in
       record {
@@ -189,6 +212,33 @@ impl-Elements-remove-invariant_of-self known =
           (subst (λ it. AllOnce it old.free_count) (sym is_free) holds.once);
         young = young;
       }
+  ]
+
+pub impl-Elements-remove-returns-clause-again {𝓁} : impl-Elements-remove-returns-clause-again-goal {𝓁}
+impl-Elements-remove-returns-clause-again known e lives left =
+  let old = known.args.self.old in
+  let holds = known.ranges.self-invariant in
+  let i = known.args.handle.index in
+  let found : get_elem? old.slots i ≡ some known.element-value.value =
+    ap (λ it. get_elem? it i) (sym known.deref-slot.ensures.value)
+    ∙ ap (get_elem? known.deref-slot.result.now) (sym known.index.is) ∙ known.element-value.is in
+  let after = known.if-generation-lt4294967295 in
+  elim after.branch [
+    | inl way ↦
+      let room : old.free_count < length old.free =
+        places.has_room old.slots old.free old.free_count i known.generation.result known.element-value.value
+          known.in-Some.field-0 found known.in-Some.is holds.empty holds.fits holds.once in
+      let is_free : after.self-free ≡ set old.free old.free_count i = way.self-free-is
+        ∙ places.written old.free way.borrow-deref_mut-then-generation-lt4294967295.new _ _ old.free_count i
+          way.deref_mut-then-generation-lt4294967295.ensures.before
+          way.deref_mut-then-generation-lt4294967295.ensures.after way.end-value-2 in
+      ( ap (λ it. it.free_count) known.end-self ∙ way.self-free_count-is
+      , ap (λ it. get_elem? it.free old.free_count) known.end-self ∙ ap (λ it. get_elem? it old.free_count) is_free
+        ∙ places.at_set old.free old.free_count i room
+      )
+    | inr way ↦ absurd (omega (
+        left, way.if-generation-lt4294967295.is, known.generation.is, known.if-generation-generation.is
+      ))
   ]
 
 pub impl-Elements-remove-returns-clause-gone {𝓁} : impl-Elements-remove-returns-clause-gone-goal {𝓁}

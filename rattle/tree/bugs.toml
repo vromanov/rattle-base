@@ -20,8 +20,8 @@ new = "let generation = slot.generation;"
 [[bug]]
 name = "generation_wraps"
 meaning = "after 4 billion removals an old handle is valid again"
-old = "if generation < u32::MAX && self.free_count"
-new = "if self.free_count"
+old = "if generation < u32::MAX {"
+new = "if generation <= u32::MAX {"
 
 [[bug]]
 name = "removed_stays"
@@ -40,6 +40,12 @@ name = "frees_wrong_place"
 meaning = "the place of another element counts as free"
 old = "self.free[self.free_count] = handle.index;"
 new = "self.free[self.free_count] = 0;"
+
+[[bug]]
+name = "loses_place"
+meaning = "the place of a removed element is never used again"
+old = "            self.free[self.free_count] = handle.index;\n            self.free_count += 1;"
+new = "            self.free[self.free_count] = handle.index;"
 
 [[bug]]
 name = "frees_twice"
