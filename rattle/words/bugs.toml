@@ -15,8 +15,8 @@ new = "        if at == 0 {\n            break;"
 [[bug]]
 name = "digits_turned"
 meaning = "the digits of a number stand in the wrong order"
-old = "    out.extend_from_slice(&digits[at..]).forget();"
-new = "    digits.reverse();\n    out.extend_from_slice(&digits[..20 - at]).forget();"
+old = "    let copied = out.extend_from_slice(&digits[at..]);"
+new = "    digits.reverse();\n    let copied = out.extend_from_slice(&digits[..20 - at]);"
 
 [[bug]]
 name = "wrong_letter"
@@ -59,3 +59,9 @@ name = "text_turned"
 meaning = "words are written backwards"
 old = "        out.push(byte as u16);"
 new = "        out.insert(0, byte as u16);"
+
+[[bug]]
+name = "size_measured_twice"
+meaning = "the size is right, but it is measured two times"
+old = "    steps.add(named);"
+new = "    steps.add(named);\n    let (_, again) = measured(bytes);\n    steps.add(again);"

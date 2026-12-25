@@ -13,7 +13,8 @@ push_ascii = record {
   loop-byte = λ now.
     (now.out.old.items ++ now.byte-iterator ≡ now.args.out.old.items ++ now.text.now)
     × (now.out.old.capacity ≡ now.args.out.old.capacity)
-    × (length now.out.old.items + length now.byte-iterator ≤ now.out.old.capacity);
+    × (length now.out.old.items + length now.byte-iterator ≤ now.out.old.capacity)
+    × (now.steps + length now.byte-iterator ≡ length now.text.now);
 }
 
 -- What is left of the number and the digits so far read as the number, and there are places for the digits that are left.
@@ -23,12 +24,14 @@ push_number = record {
     × (reads_from now.rest (drop now.at now.digits) ≡ now.number) × AreDigits (drop now.at now.digits)
     × (now.at < 20 → 0 < now.rest)
     × (now.out.old.capacity ≡ now.args.out.old.capacity)
-    × (length now.out.old.items + 20 ≤ now.out.old.capacity);
+    × (length now.out.old.items + 20 ≤ now.out.old.capacity)
+    × (now.steps + now.at ≡ 20) × (now.rest * 10 ^ now.steps ≤ now.number) × (now.out.old.items ≡ now.args.out.old.items);
   loop-rest-measure = λ now. now.at;
 }
 
 abbrev pub measured {𝓁} : measured-given {𝓁, _}
 measured = record {
-  loop-tenths = λ now. (now.unit ≤ 4) × (now.tenths ≡ now.bytes * 10 / 1024 ^ now.unit) × (0 < now.unit → 10 ≤ now.tenths);
+  loop-tenths = λ now. (now.unit ≤ 4) × (now.tenths ≡ now.bytes * 10 / 1024 ^ now.unit) × (0 < now.unit → 10 ≤ now.tenths)
+    × (now.steps ≡ now.unit);
   loop-tenths-measure = λ now. 4 - now.unit;
 }
