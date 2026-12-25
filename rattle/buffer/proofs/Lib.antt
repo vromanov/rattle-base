@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from Rattle.buffer.crate.needs use push-returns-clause-added-goal
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use written_next
+from native.List use length, length-take_of_le, set, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub push-returns-clause-added {𝓁} : push-returns-clause-added-goal {𝓁}
+push-returns-clause-added generics known =
+  let old = known.fields_of-out in
+  let before : known.args.out.old ≡ take old.len old.items = old.is in
+  let count : length known.args.out.old ≡ old.len =
+    ap length before ∙ length-take_of_le old.len old.items known.invariant_of-out.fits in
+  let changed : known.borrow-deref_mut.new ≡ set old.items old.len known.args.value =
+    (sym known.deref_mut.ensures.after) ∙ known.end-value
+      ∙ ap (λ list. set list old.len known.args.value) known.deref_mut.ensures.before in
+  let made : known.args.out.new ≡ take (old.len + 1) (set old.items old.len known.args.value) =
+    known.end-out ∙ ap (λ list. take (old.len + 1) list) changed in
+  made
+    ∙ written_next old.items old.len known.args.value
+      (omega (known.requires.room, known.invariant_of-out.room, count))
+    ∙ ap (λ list. list ++ [ known.args.value ]) (sym before)

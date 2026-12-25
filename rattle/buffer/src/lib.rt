@@ -1,0 +1,65 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! A list with a fixed allocation. The allocation holds `N` values from the start.
+//! The model is only the prefix that the caller can read.
+
+use std::marker::Model;
+
+/// A fixed-capacity list. `N` is the number of allocated places, not the number of used ones.
+#[derive(Drop)]
+pub struct FrameList<T: Clone + Copy, const N: usize> {
+    items: Vec<T>,
+    len: usize,
+    ghost fits: { len ≤ length items },
+    ghost room: { length items ≡ N },
+}
+
+impl<T: Clone + Copy, const N: usize> Model for FrameList<T, N> {
+    ghost Value = { List T };
+    ghost FrameList = { λ items len. specs.take len items };
+}
+
+impl<T: Clone + Copy, const N: usize> FrameList<T, N> {
+    /// Allocates the whole buffer once. The first value only fills unused places.
+    /// Memory: N values.
+    pub fn new(value: T) -> FrameList<T, N>
+        ensures { result ≡ [] }
+    {
+        FrameList { items: vec![value; N], len: 0 }
+    }
+
+    /// The number of used places.
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now }
+        spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
+    {
+        self.len
+    }
+
+    /// The used places as a slice.
+    pub fn as_slice(&self) -> &[T]
+        ensures { result.now ≡ self.now }
+        spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
+    {
+        &self.items[..self.len]
+    }
+}
+
+/// Adds one value without allocating. The caller proves that there is room.
+pub fn push<T: Clone + Copy, const N: usize>(out: &mut FrameList<T, N>, value: T)
+    requires room { length out.old < N }
+    ensures added { out.new ≡ out.old ++ [ value ] }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    out.items[out.len] = value;
+    out.len += 1;
+}
+
+/// Makes the logical list empty. The allocation stays.
+pub fn clear<T: Clone + Copy, const N: usize>(out: &mut FrameList<T, N>)
+    ensures empty { out.new ≡ [] }
+    spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
+{
+    out.len = 0;
+}
