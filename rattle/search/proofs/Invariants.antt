@@ -12,6 +12,8 @@ abbrev pub is_sorted {𝓁} : is_sorted-given {𝓁, _}
 is_sorted = record {
   loop-i = λ now.
     (1 ≤ now.i)
+    × (now.steps + 1 ≡ now.i)
+    × (now.steps ≤ length now.items.now)
     × ((a b x y : ℕ) → a ≤ b → b < now.i
        → get_elem? now.items.now a ≡ some x → get_elem? now.items.now b ≡ some y → x ≤ y);
   loop-i-measure = λ now. length now.items - now.i;

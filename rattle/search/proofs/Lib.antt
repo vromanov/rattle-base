@@ -11,7 +11,7 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 -- The loop ended, so the part that is in order is the whole list.
 pub is_sorted-returns-clause-sorted {𝓁} : is_sorted-returns-clause-sorted-goal {𝓁}
 is_sorted-returns-clause-sorted known _ i j x y order at_i at_j =
-  known.loop-i.invariant.1 i j x y order
+  known.loop-i.invariant.3 i j x y order
     (omega (at_bound known.args.items.now j at_j, known.len.ensures.value, known.loop-i-test.is)) at_i at_j
 
 -- At the start nothing is before `low`, and nothing is from `high` on.
