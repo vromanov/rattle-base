@@ -57,8 +57,12 @@ new = "if size.unit != 9 {"
 [[bug]]
 name = "text_turned"
 meaning = "words are written backwards"
-old = "        out.push(byte as u16);"
-new = "        out.insert(0, byte as u16);"
+old = """    for &byte in text {
+        steps.one();
+        out.push(byte as u16);"""
+new = """    for &byte in text.iter().rev() {
+        steps.one();
+        out.push(byte as u16);"""
 
 [[bug]]
 name = "size_measured_twice"
