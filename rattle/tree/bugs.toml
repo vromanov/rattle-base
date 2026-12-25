@@ -70,3 +70,21 @@ name = "add_allocates"
 meaning = "each new element copies the whole store"
 old = "        let index = self.free[self.free_count - 1];"
 new = "        let _copy = self.slots.to_vec();\n        let index = self.free[self.free_count - 1];"
+
+[[bug]]
+name = "stores_nothing"
+meaning = "no element is ever stored"
+old = "        if self.free_count == 0 {\n            return None;\n        }\n"
+new = "        if true {\n            return None;\n        }\n"
+
+[[bug]]
+name = "never_grows"
+meaning = "no place is ever made"
+old = "if index >= u32::MAX as usize {"
+new = "if true {"
+
+[[bug]]
+name = "removes_in_silence"
+meaning = "the element is removed and not given back"
+old = "        Some(element)\n    }\n\n    /// Makes"
+new = "        None\n    }\n\n    /// Makes"

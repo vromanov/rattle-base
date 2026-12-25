@@ -71,6 +71,8 @@ impl Elements {
         ensures others { (h : types.Handle) (e : types.Element) → specs.Lives self.old.slots h e → specs.Lives self.new.slots h e }
         ensures stays_gone { (h : types.Handle) → specs.Gone self.old.slots h → specs.Gone self.new.slots h }
         ensures full { result ≡ None → self.new ≡ self.old }
+        ensures only_when_full { result ≡ None → self.old.free_count ≡ 0 }
+        ensures fresh { (h : types.Handle) (e : types.Element) → result ≡ Some h → specs.Lives self.old.slots h e → ⊥ }
         spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
     {
         if self.free_count == 0 {
@@ -86,6 +88,8 @@ impl Elements {
     /// Removes the element and gives it back. A handle that is already gone changes nothing.
     pub fn remove(&mut self, handle: Handle) -> Option<Element>
         ensures gone { (e : types.Element) → specs.Lives self.old.slots handle e → specs.Gone self.new.slots handle }
+        ensures given { (e : types.Element) → specs.Lives self.old.slots handle e → result ≡ Some e }
+        ensures only_live { (e : types.Element) → result ≡ Some e → specs.Lives self.old.slots handle e }
         ensures others {
             (h : types.Handle) (e : types.Element) → specs.Lives self.old.slots h e
             → (h.index ≡ handle.index → ⊥) → specs.Lives self.new.slots h e
@@ -126,6 +130,8 @@ impl Elements {
         ensures others { (h : types.Handle) (e : types.Element) → specs.Lives self.old.slots h e → specs.Lives self.new.slots h e }
         ensures room { result ≡ true → 0 < self.new.free_count }
         ensures no_change { result ≡ false → self.new ≡ self.old }
+        ensures grown { result ≡ true → length self.new.slots ≡ length self.old.slots + 1 }
+        ensures only_when_used_up { result ≡ false → 4294967295 ≤ length self.old.slots }
     {
         let index = self.slots.len();
         if index >= u32::MAX as usize {

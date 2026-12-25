@@ -14,7 +14,7 @@ from Rattle.tree.crate.needs use impl-Elements-add-in_bounds-value-2-goal, impl-
   impl-Elements-remove-invariant_of-self-goal, impl-Elements-remove-returns-clause-again-goal,
   impl-Elements-remove-returns-clause-gone-goal, impl-Elements-remove-returns-clause-others-goal,
   impl-Elements-remove-returns-clause-stays_gone-goal, impl-Elements-remove-returns-then-index-len-clause-again-goal,
-  impl-Elements-remove-returns-then-index-len-clause-gone-goal
+  impl-Elements-remove-returns-then-index-len-clause-gone-goal, impl-Elements-remove-returns-then-index-len-clause-given-goal
 use Rattle.tree.crate.proofs.Places as places
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
 from Rattle.tree.types use Element, Handle, Slot
@@ -35,6 +35,12 @@ impl-Elements-get-returns-then-index-len-clause-missing known e _ lives = omega 
 
 pub impl-Elements-remove-returns-then-index-len-clause-gone {𝓁} : impl-Elements-remove-returns-then-index-len-clause-gone-goal {𝓁}
 impl-Elements-remove-returns-then-index-len-clause-gone known e lives = absurd (omega (
+    at_bound known.args.self.old.slots known.args.handle.index lives, known.if-index-len.is, known.len.ensures.value,
+    known.index.is
+  ))
+
+pub impl-Elements-remove-returns-then-index-len-clause-given {𝓁} : impl-Elements-remove-returns-then-index-len-clause-given-goal {𝓁}
+impl-Elements-remove-returns-then-index-len-clause-given known e lives = absurd (omega (
     at_bound known.args.self.old.slots known.args.handle.index lives, known.if-index-len.is, known.len.ensures.value,
     known.index.is
   ))
