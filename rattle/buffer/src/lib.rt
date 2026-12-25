@@ -74,3 +74,17 @@ pub fn clear<T: Clone + Copy>(out: &mut FrameList<T>)
 {
     out.len = 0;
 }
+
+/// Appends a slice without allocating. The caller proves that there is room for all of it.
+/// Steps: one for each item.
+pub fn extend<T: Clone + Copy>(out: &mut FrameList<T>, other: &[T])
+    requires room { length out.old.items + length other.now ≤ out.old.capacity }
+    ensures added {
+        (out.new.items ≡ out.old.items ++ other.now) × (out.new.capacity ≡ out.old.capacity)
+    }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    for &value in other {
+        push(out, value);
+    }
+}

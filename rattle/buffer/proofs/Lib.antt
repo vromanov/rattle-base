@@ -1,12 +1,14 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
-from Rattle.buffer.crate.needs use push-returns-clause-added-goal
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.buffer.crate.needs use
+  push-returns-clause-added-goal, extend-loop-value-preserved-goal, extend-returns-clause-added-goal
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.core.specs.Lemmas.Unsafe.Elements use written_next
-from native.List use length, length-take_of_le, set, take
-from std.List use List, [], ◌++◌, ◌∷◌
+from native.List use length, length-append, length-take_of_le, lengths, set, take
+from std.List use List, [], append_assoc, append-nil, ◌++◌, ◌∷◌
+from std.Option use none, some
 from std.Path use ap, sym, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -33,3 +35,26 @@ push-returns-clause-added generics known =
       (omega (known.requires.room, known.invariant_of-out.room, old_capacity, count))
     ∙ ap (λ list. list ++ [ known.args.value ]) (sym old_items),
     new_capacity ∙ sym old_capacity)
+
+pub extend-loop-value-preserved {𝓁} : extend-loop-value-preserved-goal {𝓁}
+extend-loop-value-preserved generics known =
+  let value = known.in-Some.field-0.now in
+  let is_next : known.loop-value.value-iterator ≡ (value ∷ known.borrow-next.new) =
+    grind (default_tactic, known.next.ensures.value, known.in-Some.is) in
+  grind (default_tactic, known.push.ensures.added, known.loop-value.invariant,
+    is_next, append_assoc, length-append)
+
+pub extend-returns-clause-added {𝓁} : extend-returns-clause-added-goal {𝓁}
+extend-returns-clause-added generics known =
+  let was = known.loop-value.invariant in
+  let is_end : known.loop-value.value-iterator ≡ [] =
+    grind (default_tactic, known.next.ensures.value, known.in-None.is) in
+  let end_items : known.args.out.new.items ≡ known.loop-value.out.items =
+    ap (λ view. view.items) known.end-out in
+  let end_capacity : known.args.out.new.capacity ≡ known.loop-value.out.capacity =
+    ap (λ view. view.capacity) known.end-out in
+  (end_items
+    ∙ sym (append-nil known.loop-value.out.items)
+    ∙ ap (λ list. known.loop-value.out.items ++ list) (sym is_end)
+    ∙ was.0,
+    end_capacity ∙ was.1)
