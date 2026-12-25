@@ -3,14 +3,14 @@
 [[bug]]
 name = "new_len"
 meaning = "a new buffer starts with one used place"
-old = "FrameList { items: vec![value; N], len: 0 }"
-new = "FrameList { items: vec![value; N], len: 1 }"
+old = "FrameList { items: vec![value; capacity], len: 0, capacity }"
+new = "FrameList { items: vec![value; capacity], len: 1, capacity }"
 
 [[bug]]
 name = "new_room"
 meaning = "the allocation is one place short"
-old = "FrameList { items: vec![value; N], len: 0 }"
-new = "FrameList { items: vec![value; N - 1], len: 0 }"
+old = "FrameList { items: vec![value; capacity], len: 0, capacity }"
+new = "FrameList { items: vec![value; capacity - 1], len: 0, capacity }"
 
 [[bug]]
 name = "len_result"
@@ -33,8 +33,8 @@ new = "    out.len += 2;"
 [[bug]]
 name = "new_empty"
 meaning = "the constructor allocates no places"
-old = "FrameList { items: vec![value; N], len: 0 }"
-new = "FrameList { items: Vec::new(), len: 0 }"
+old = "FrameList { items: vec![value; capacity], len: 0, capacity }"
+new = "FrameList { items: Vec::new(), len: 0, capacity }"
 
 [[bug]]
 name = "clear_one"
@@ -52,7 +52,7 @@ new = "    out.len = out.len;"
 name = "slice_all"
 meaning = "the slice includes unused places"
 old = "        &self.items[..self.len]"
-new = "        &self.items[..N]"
+new = "        &self.items[..self.capacity]"
 
 [[bug]]
 name = "slice_whole"

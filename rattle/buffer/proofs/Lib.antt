@@ -14,15 +14,22 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 pub push-returns-clause-added {𝓁} : push-returns-clause-added-goal {𝓁}
 push-returns-clause-added generics known =
   let old = known.fields_of-out in
-  let before : known.args.out.old ≡ take old.len old.items = old.is in
-  let count : length known.args.out.old ≡ old.len =
-    ap length before ∙ length-take_of_le old.len old.items known.invariant_of-out.fits in
+  let old_items : known.args.out.old.items ≡ take old.len old.items =
+    ap (λ view. view.items) old.is in
+  let old_capacity : known.args.out.old.capacity ≡ old.capacity =
+    ap (λ view. view.capacity) old.is in
+  let count : length known.args.out.old.items ≡ old.len =
+    ap length old_items ∙ length-take_of_le old.len old.items known.invariant_of-out.fits in
   let changed : known.borrow-deref_mut.new ≡ set old.items old.len known.args.value =
     (sym known.deref_mut.ensures.after) ∙ known.end-value
       ∙ ap (λ list. set list old.len known.args.value) known.deref_mut.ensures.before in
-  let made : known.args.out.new ≡ take (old.len + 1) (set old.items old.len known.args.value) =
-    known.end-out ∙ ap (λ list. take (old.len + 1) list) changed in
-  made
+  let new_items : known.args.out.new.items ≡ take (old.len + 1) known.borrow-deref_mut.new =
+    ap (λ view. view.items) known.end-out in
+  let new_capacity : known.args.out.new.capacity ≡ old.capacity =
+    ap (λ view. view.capacity) known.end-out in
+  (new_items
+    ∙ ap (λ list. take (old.len + 1) list) changed
     ∙ written_next old.items old.len known.args.value
-      (omega (known.requires.room, known.invariant_of-out.room, count))
-    ∙ ap (λ list. list ++ [ known.args.value ]) (sym before)
+      (omega (known.requires.room, known.invariant_of-out.room, old_capacity, count))
+    ∙ ap (λ list. list ++ [ known.args.value ]) (sym old_items),
+    new_capacity ∙ sym old_capacity)
