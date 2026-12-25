@@ -1,0 +1,17 @@
+# Deliberate bugs. Each one replaces `old`, which occurs once, with `new`.
+
+[[bug]]
+name = "sorted_takes_two_rounds"
+meaning = "the answer is right, but each item takes two rounds"
+file = "src/main.rt"
+old = '''
+        i += 1;
+    }
+    (true, steps)
+'''
+new = '''
+        steps.one();
+        i += 1;
+    }
+    (true, steps)
+'''
