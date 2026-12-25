@@ -36,6 +36,13 @@ old = "while i < items.len() {"
 new = "while i + 1 < items.len() {"
 
 [[bug]]
+name = "slow_search"
+meaning = "the search is right, but it moves by one item"
+file = "src/main.rt"
+old = "low = middle + 1;"
+new = "low = low + 1;"
+
+[[bug]]
 name = "main_wrong_code"
 meaning = "the program ends with the wrong exit code"
 file = "src/main.rt"
