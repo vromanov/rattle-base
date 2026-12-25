@@ -1,13 +1,18 @@
 #![targets("x86_64-linux")]
 #![total]
 
+use buffer::FrameList;
+
 //! Numbers and sizes as text in UTF-16, added to the end of a list that the caller keeps.
 
 /// Adds a text of bytes, such as `b" files"`. Each byte is one unit, which is right for ASCII.
 /// Steps: one for each byte.
 /// Memory: a unit for each byte.
-pub fn push_ascii(out: &mut Vec<u16>, text: &[u8])
-    ensures { out.new ≡ out.old ++ text.now }
+pub fn push_ascii(out: &mut FrameList<u16>, text: &[u8])
+    requires room { length out.old.items + length text.now ≤ out.old.capacity }
+    ensures { out.new.items ≡ out.old.items ++ text.now }
+    ensures capacity { out.new.capacity ≡ out.old.capacity }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
 {
     for &byte in text {
         out.push(byte as u16);
@@ -17,8 +22,12 @@ pub fn push_ascii(out: &mut Vec<u16>, text: &[u8])
 /// Adds a number in decimal digits.
 /// Steps: one for each digit.
 /// Memory: a unit for each digit.
-pub fn push_number(out: &mut Vec<u16>, number: u64)
-    ensures { specs.AddsNumber number out.old out.new }
+pub fn push_number(out: &mut FrameList<u16>, number: u64)
+    requires room { length out.old.items + 20 ≤ out.old.capacity }
+    ensures { specs.AddsNumber number out.old.items out.new.items }
+    ensures capacity { out.new.capacity ≡ out.old.capacity }
+    ensures bounded { length out.new.items ≤ length out.old.items + 20 }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
 {
     let mut digits = [0u16; 20];
     let mut at = 20;
@@ -59,8 +68,12 @@ fn measured(bytes: u64) -> Measured
 /// Adds a size as people read it, such as `512 B` or `12.4 GB`.
 /// Steps: at most 26.
 /// Memory: at most 9 units.
-pub fn push_size(out: &mut Vec<u16>, bytes: u64)
-    ensures { specs.AddsSize bytes out.old out.new }
+pub fn push_size(out: &mut FrameList<u16>, bytes: u64)
+    requires room { length out.old.items + 26 ≤ out.old.capacity }
+    ensures { specs.AddsSize bytes out.old.items out.new.items }
+    ensures capacity { out.new.capacity ≡ out.old.capacity }
+    ensures bounded { length out.new.items ≤ length out.old.items + 26 }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
 {
     let size = measured(bytes);
     push_number(out, size.tenths / 10);
