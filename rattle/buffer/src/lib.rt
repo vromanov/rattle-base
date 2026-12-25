@@ -53,6 +53,36 @@ impl<T: Clone + Copy> FrameList<T> {
     {
         &self.items[..self.len]
     }
+
+    /// Adds one value without allocating.
+    pub fn push(&mut self, value: T)
+        requires room { length self.old.items < self.old.capacity }
+        ensures added {
+            (self.new.items ≡ self.old.items ++ [ value ]) × (self.new.capacity ≡ self.old.capacity)
+        }
+        spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+    {
+        crate::push(self, value);
+    }
+
+    /// Makes the logical list empty. The allocation stays.
+    pub fn clear(&mut self)
+        ensures empty { (self.new.items ≡ []) × (self.new.capacity ≡ self.old.capacity) }
+        spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
+    {
+        crate::clear(self);
+    }
+
+    /// Appends a slice without allocating.
+    pub fn extend_from_slice(&mut self, other: &[T])
+        requires room { length self.old.items + length other.now ≤ self.old.capacity }
+        ensures added {
+            (self.new.items ≡ self.old.items ++ other.now) × (self.new.capacity ≡ self.old.capacity)
+        }
+        spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+    {
+        crate::extend(self, other);
+    }
 }
 
 /// Adds one value without allocating. The caller proves that there is room.
