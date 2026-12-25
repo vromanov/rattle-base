@@ -40,7 +40,7 @@ pub fn push_number(out: &mut FrameList<u16>, number: u64)
             break;
         }
     }
-    out.extend_from_slice(&digits[at..]);
+    out.extend_from_slice(&digits[at..]).forget();
 }
 
 /// A size in tenths of a unit: 0 is bytes, 1 KB, 2 MB, 3 GB and 4 TB.

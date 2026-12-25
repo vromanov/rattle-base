@@ -5,6 +5,7 @@ from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.buffer.crate.needs use
   push-returns-clause-added-goal, extend-loop-value-preserved-goal, extend-returns-clause-added-goal
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.steps.contracts use Steps-read-Hidden
 from Rattle.core.specs.Lemmas.Unsafe.Elements use written_next
 from native.List use length, length-append, length-take_of_le, lengths, set, take
 from std.List use List, [], append_assoc, append-nil, ◌++◌, ◌∷◌
@@ -36,7 +37,7 @@ push-returns-clause-added generics known =
     ∙ ap (λ list. list ++ [ known.args.value ]) (sym old_items),
     new_capacity ∙ sym old_capacity)
 
-pub extend-loop-value-preserved {𝓁} : extend-loop-value-preserved-goal {𝓁}
+pub extend-loop-value-preserved {𝓁} : ⦃the-Steps-read : Steps-read-Hidden {𝓁}⦄ → extend-loop-value-preserved-goal {𝓁}
 extend-loop-value-preserved generics known =
   let value = known.in-Some.field-0.now in
   let is_next : known.loop-value.value-iterator ≡ (value ∷ known.borrow-next.new) =
@@ -44,7 +45,7 @@ extend-loop-value-preserved generics known =
   grind (default_tactic, known.push.ensures.added, known.loop-value.invariant,
     is_next, append_assoc, length-append)
 
-pub extend-returns-clause-added {𝓁} : extend-returns-clause-added-goal {𝓁}
+pub extend-returns-clause-added {𝓁} : ⦃the-Steps-read : Steps-read-Hidden {𝓁}⦄ → extend-returns-clause-added-goal {𝓁}
 extend-returns-clause-added generics known =
   let was = known.loop-value.invariant in
   let is_end : known.loop-value.value-iterator ≡ [] =

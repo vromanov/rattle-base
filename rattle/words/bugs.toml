@@ -15,8 +15,8 @@ new = "        if at == 0 {\n            break;"
 [[bug]]
 name = "digits_turned"
 meaning = "the digits of a number stand in the wrong order"
-old = "    out.extend_from_slice(&digits[at..]);"
-new = "    digits.reverse();\n    out.extend_from_slice(&digits[..20 - at]);"
+old = "    out.extend_from_slice(&digits[at..]).forget();"
+new = "    digits.reverse();\n    out.extend_from_slice(&digits[..20 - at]).forget();"
 
 [[bug]]
 name = "wrong_letter"

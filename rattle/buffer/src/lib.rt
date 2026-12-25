@@ -5,6 +5,7 @@
 //! The model is only the prefix that the caller can read, together with the capacity.
 
 use std::marker::Model;
+use steps::Steps;
 
 /// A fixed-capacity list. `capacity` is the number of allocated places, not the number of used ones.
 #[derive(Drop)]
@@ -74,13 +75,14 @@ impl<T: Clone + Copy> FrameList<T> {
     }
 
     /// Appends a slice without allocating.
-    pub fn extend_from_slice(&mut self, other: &[T])
+    pub fn extend_from_slice(&mut self, other: &[T]) -> Steps
         requires room { length self.old.items + length other.now ≤ self.old.capacity }
         ensures { self.new.items ≡ self.old.items ++ other.now }
         ensures capacity { self.new.capacity ≡ self.old.capacity }
+        ensures fast { result ≡ length other.now }
         spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
     {
-        crate::extend(self, other);
+        crate::extend(self, other)
     }
 }
 
@@ -105,15 +107,18 @@ pub fn clear<T: Clone + Copy>(out: &mut FrameList<T>)
 }
 
 /// Appends a slice without allocating. The caller proves that there is room for all of it.
-/// Steps: one for each item.
-pub fn extend<T: Clone + Copy>(out: &mut FrameList<T>, other: &[T])
+pub fn extend<T: Clone + Copy>(out: &mut FrameList<T>, other: &[T]) -> Steps
     requires room { length out.old.items + length other.now ≤ out.old.capacity }
     ensures added {
         (out.new.items ≡ out.old.items ++ other.now) × (out.new.capacity ≡ out.old.capacity)
     }
+    ensures fast { result ≡ length other.now }
     spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
 {
+    let mut steps = Steps::none();
     for &value in other {
+        steps.one();
         push(out, value);
     }
+    steps
 }

@@ -59,3 +59,9 @@ name = "slice_whole"
 meaning = "the slice returns the whole allocation"
 old = "        &self.items[..self.len]"
 new = "        &self.items"
+
+[[bug]]
+name = "extend_two_passes"
+meaning = "the slice is written, taken back and written again"
+old = "crate::extend(self, other)"
+new = "let start = self.len;\n        let mut steps = crate::extend(self, other);\n        self.len = start;\n        let again = crate::extend(self, other);\n        steps.add(again);\n        steps"
