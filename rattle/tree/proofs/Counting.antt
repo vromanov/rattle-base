@@ -2,7 +2,7 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
-from std.Path use refl, sym, ◌∙◌, ◌≡◌
+from std.Path use sym, ◌∙◌, ◌≡◌
 
 -- `value`, but `last` stands in for `top`.
 abbrev lowered : (value last top : ℕ) → (value ≡ top) ⊎ (value ≢ top) → ℕ

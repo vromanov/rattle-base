@@ -2,7 +2,7 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_end, at_front, has_some, same_or_not
 from Rattle.tree.crate.proofs.Counting use at_most
-from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
+from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Lives
 from Rattle.tree.types use Element, Handle, Slot
 from native.List use get_elem?, length, set
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -77,19 +77,6 @@ mod _ (slots : List Slot) (free : List ℕ) (count i : ℕ) (it : Slot) (e : Ele
         absurd (not_both it.element x (is_free some_left last).0 (ap (λ s. s.element) is_it))
       | inr differ ↦ at_other slots i h.index now differ ∙ lives
     ]
-
--- A place keeps its generation or gets a higher one, so what is gone stays gone.
-pub stays_gone : (slots : List Slot) (i : ℕ) (it now : Slot) (h : Handle) → get_elem? slots i ≡ some it
-  → it.generation ≤ now.generation → Gone slots h → Gone (set slots i now) h
-stays_gone slots i it now h found grows (slot, at_h, older) = elim (same_or_not i h.index) [
-    | inl same ↦
-      let is_it = one_value (get_elem? slots i) it slot found (ap (get_elem? slots) same ∙ at_h) in
-      ( now
-      , ap (get_elem? (set slots i now)) (sym same) ∙ at_set slots i now (at_bound slots i found)
-      , omega (ap (λ s. s.generation) is_it, older, grows)
-      )
-    | inr differ ↦ (slot, at_other slots i h.index now differ ∙ at_h, older)
-  ]
 
 abbrev number : Option ℕ → ℕ
 number none = 0
