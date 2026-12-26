@@ -7,7 +7,7 @@ pub mod Places
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_front
 from Rattle.tree.crate.needs use impl-Elements-grow-invariant_of-self-goal,
-  impl-Elements-grow-returns-clause-others-goal, impl-Elements-remove-in_bounds-value-3-goal
+  impl-Elements-remove-in_bounds-value-3-goal
 use Rattle.tree.crate.proofs.Places as places
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung
 from Rattle.tree.types use Element
@@ -18,7 +18,7 @@ from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
 
 from Rattle.core.specs.Lemmas.Auto use auto
 
-pub ruleset default_tactic = (auto, places.at_set, places.at_other, at_bound)
+
 
 -- ---- remove: the place gets a higher generation and no element
 
@@ -59,8 +59,4 @@ impl-Elements-grow-invariant_of-self known =
       (places.grow_young old.slots old.free old.free_count holds.fits holds.empty holds.young);
   }
 
-pub impl-Elements-grow-returns-clause-others {𝓁} : impl-Elements-grow-returns-clause-others-goal {𝓁}
-impl-Elements-grow-returns-clause-others known h e lives =
-  let old = known.args.self.old in
-  ap (λ it. get_elem? it.slots h.index) known.end-self ∙ ap (λ it. get_elem? it h.index) known.push.ensures.value
-  ∙ at_front old.slots _ h.index (at_bound old.slots h.index lives) ∙ lives
+pub ruleset default_tactic = (auto, places.at_set, places.at_other, at_bound, at_front)
