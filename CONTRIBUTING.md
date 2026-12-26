@@ -19,6 +19,14 @@ coil build examples/tour         # the examples still compile, and meet the prec
 
 `coil all` has to end with `as wanted` for each crate. A passing `coil trial` is a quick look, not a proof.
 
+## Rules
+
+- Say "proved" only after `coil build`, and name the promise. A library that builds can still have a wrong
+  contract: only a program that uses it shows that.
+- New code is Rattle (`.rt`). Don't add Rust twins of the libraries.
+- No test reads or writes a drive as a whole. A test makes its own small folder, or a tree in memory.
+- No path of your computer goes into a file.
+
 ## How a promise is written
 
 A promise is a clause of a function. The body has to meet it for every input, or the build fails.
