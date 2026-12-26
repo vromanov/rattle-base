@@ -5,7 +5,8 @@ memory, handles that never find the wrong element, sizes as text, and a sorted s
 
 [Rattle](https://github.com/anthropics/rattle) is a Rust-like language. A function states **promises** about what it
 does, and the build proves them for every input, or fails. A library of Rattle code is called a **crate**.
-[Coil](https://github.com/vromanov/coil) is the tool that proves and builds Rattle code on Windows.
+`coil`, from the repository [rattle-coil](https://github.com/vromanov/rattle-coil), is the tool that proves and builds Rattle
+code on Windows.
 
 ## What it looks like
 
@@ -44,9 +45,9 @@ You need:
 
 - Windows 11, 64-bit,
 - Git,
-- Coil with its toolchain. **Coil has no release yet**, and building it takes a copy of `coil.exe`, so today only
-  people who have one can go on. Before its first use, Coil proves Rattle's standard library once, which takes
-  about 9 minutes and 14 GB of memory.
+- `coil` with its toolchain, from [rattle-coil](https://github.com/vromanov/rattle-coil). **It has no release yet**,
+  and building it takes a copy of `coil.exe`, so today only people who have one can go on. Before its first use,
+  `coil` proves Rattle's standard library once, which takes about 9 minutes and 14 GB of memory.
 
 Get the libraries and run the tour:
 
@@ -215,7 +216,7 @@ builds: 8 of 8 as wanted, 0 of them known before
 bugs: 8 of 8 as wanted, 0 of them known before
 ```
 
-Coil keeps each answer. A later run says `known before` for what didn't change.
+`coil` keeps each answer. A later run says `known before` for what didn't change.
 
 ## Help, contributing, license
 
@@ -225,7 +226,7 @@ Coil keeps each answer. A later run says `known before` for what didn't change.
 
 ## The other repositories
 
-- [coil](https://github.com/vromanov/coil): proves and builds Rattle code on Windows.
+- [rattle-coil](https://github.com/vromanov/rattle-coil): `coil`, which proves and builds Rattle code on Windows.
 - [rattle-gui](https://github.com/vromanov/rattle-gui): an engine for windows with proved parts, built on these libraries.
 - [gui-hands](https://github.com/vromanov/gui-hands): works a window without a person, for tests.
 - [diskmap](https://github.com/vromanov/diskmap): a program that shows what fills a disk.

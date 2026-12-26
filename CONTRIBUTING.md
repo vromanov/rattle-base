@@ -9,7 +9,7 @@ it has to do.
 
 ## Build and check
 
-You need [Coil](https://github.com/vromanov/coil). In the root of the repository:
+You need `coil`, from [rattle-coil](https://github.com/vromanov/rattle-coil). In the root of the repository:
 
 ```
 coil all crates                  # the proof of each crate, then its planted bugs
