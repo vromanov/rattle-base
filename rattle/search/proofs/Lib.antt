@@ -1,19 +1,11 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ℕ, zero, suc, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.bisect.crate.needs use lower_bound-overflow_add-looks-goal
+from Prim.Native.Nat use ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
 from Rattle.core.specs.Lemmas.Auto use auto
+from native.Bits use lt-two-pow_self
 
-pub ruleset default_tactic = (auto, at_bound)
 
-below_power : (k : ℕ) → k < 2 ^ k
-below_power zero = omega
-below_power (suc k) = omega (below_power k)
 
--- A list is too short for that many looks.
-pub lower_bound-overflow_add-looks {𝓁} : lower_bound-overflow_add-looks-goal {𝓁}
-lower_bound-overflow_add-looks known = omega (
-    below_power known.loop-low.looks, known.loop-low.invariant.5, known.ranges.items-length, known.wide_words.address_space
-  )
+pub ruleset default_tactic = (auto, at_bound, lt-two-pow_self)
