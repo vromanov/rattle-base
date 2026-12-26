@@ -4,12 +4,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 pub mod Digits
 
 from Prim.Native.Nat use ℕ, suc, zero, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.words.crate.needs use push_ascii-loop-byte-preserved-goal, push_ascii-returns-goal, digits_of-loop-rest-preserved-goal, digits_of-returns-clause-number-goal,
-  digits_of-returns-clause-short-goal, push_count-push-requires-clause-room-goal,
-  push_count-push-then-i-eq0-requires-clause-room-goal, push_count-loop-i-preserved-goal, push_count-returns-goal,
-  push_count-returns-clause-bounded-goal, reads_alike-returns-clause-yes-goal, reads_alike-returns-clause-no-goal,
-  push_number-returns-goal, push_number-returns-clause-short-goal,
-  push_size-returns-goal, push_size-returns-clause-fast-goal
+from Rattle.words.crate.needs use push_ascii-loop-byte-preserved-goal, push_ascii-returns-goal, push_count-loop-i-preserved-goal, push_count-returns-goal, push_size-returns-goal
 use Rattle.words.crate.proofs.Digits as digits
 from Rattle.words.specs use AreDigits, IsNumber, IsShort, Measures, comma, grouped, reads_from, unit_name
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_at, has_some
@@ -22,117 +17,7 @@ from RattleGenerated.Prelude use false
 from std.Option use some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
-
-pub push_ascii-loop-byte-preserved {𝓁} : push_ascii-loop-byte-preserved-goal {𝓁}
-push_ascii-loop-byte-preserved known =
-  let byte = known.in-Some.field-0.now in
-  let is_next : known.loop-byte.byte-iterator ≡ (byte ∷ known.borrow-next.new) =
-    grind (default_tactic, known.next.ensures.value, known.in-Some.is) in
-  let was = known.loop-byte.invariant in
-  let pushed = known.push.ensures.value in
-  let same = known.push.ensures.capacity in
-  (ap (λ list. list ++ known.borrow-next.new) pushed
-    ∙ append_assoc known.loop-byte.out.items [ byte ] known.borrow-next.new
-    ∙ ap (λ list. known.loop-byte.out.items ++ list) (sym is_next) ∙ was.0,
-    same ∙ was.1,
-    grind (default_tactic, was.2, same, ap length pushed, length-append, ap length is_next),
-    omega (known.one.ensures.value, was.3, ap length is_next))
-
-pub push_ascii-returns {𝓁} : push_ascii-returns-goal {𝓁}
-push_ascii-returns known =
-  let was = known.loop-byte.invariant in
-  let is_end : known.loop-byte.byte-iterator ≡ [] = grind (default_tactic, known.next.ensures.value, known.in-None.is) in
-  let end_items : known.args.out.new.items ≡ known.loop-byte.out.items =
-    ap (λ view. view.items) known.end-out in
-  end_items
-    ∙ sym (append-nil known.loop-byte.out.items)
-    ∙ ap (λ list. known.loop-byte.out.items ++ list) (sym is_end)
-    ∙ was.0
-
-pub digits_of-loop-rest-preserved {𝓁} : digits_of-loop-rest-preserved-goal {𝓁}
-digits_of-loop-rest-preserved known =
-  let at = known.loop-rest.at in
-  let rest = known.loop-rest.rest in
-  let (few, some_place, room, long, reads, are, more, counted, within) = known.loop-rest.invariant in
-  let next : known.at.result + 1 ≡ at = omega (known.at.is, some_place) in
-  let less : known.rest.result < 10 ^ known.at.result =
-    omega (known.rest.is, digits.smaller rest known.at.result at next room) in
-  let front = digits.in_front known.loop-rest.digits known.at.result at (48 + rest % 10) next (omega (few, long)) in
-  ( omega (next, few)
-  , (let cases : (known.at.result ≡ 0) ⊎ (1 ≤ known.at.result) = omega in elim cases [
-      | inl none_left ↦ absurd (omega (known.if-rest-eq0.is, subst (λ n. known.rest.result < 10 ^ n) none_left less))
-      | inr fine ↦ fine
-    ])
-  , less
-  , length-set known.loop-rest.digits known.at.result (48 + rest % 10) ∙ long
-  , ap (reads_from known.rest.result) front ∙ ap (λ n. reads_from n ((48 + rest % 10) ∷ drop at known.loop-rest.digits)) known.rest.is
-      ∙ digits.reads_on rest (drop at known.loop-rest.digits) ∙ reads
-  , subst AreDigits (sym front) (digits.one_digit_more (48 + rest % 10) (drop at known.loop-rest.digits) omega omega are)
-  , (λ _. omega known.if-rest-eq0.is)
-  , omega (known.one.ensures.value, counted, next)
-  , subst (λ s. known.rest.result * 10 ^ s ≤ known.args.number) (sym known.one.ensures.value)
-      (subst (λ r. r * 10 ^ (known.loop-rest.steps + 1) ≤ known.args.number) (sym known.rest.is)
-        (digits.tenth_within rest known.loop-rest.steps known.args.number within))
-  )
-
-pub digits_of-returns-clause-number {𝓁} : digits_of-returns-clause-number-goal {𝓁}
-digits_of-returns-clause-number known =
-  let at = known.loop-rest.at in
-  let rest = known.loop-rest.rest in
-  let tail = drop at known.loop-rest.digits in
-  let digit = 48 + rest % 10 in
-  let (few, some_place, room, long, reads, are, more, counted, within) = known.loop-rest.invariant in
-  let next : known.at.result + 1 ≡ at = omega (known.at.is, some_place) in
-  let front = digits.in_front known.loop-rest.digits known.at.result at digit next (omega (few, long)) in
-  let last : rest / 10 ≡ 0 = sym known.rest.is ∙ known.if-rest-eq0.is in
-  let number : IsNumber known.args.number (digit ∷ tail) =
-    ( ap (λ n. reads_from n (digit ∷ tail)) (sym last) ∙ digits.reads_on rest tail ∙ reads
-    , digits.one_digit_more digit tail omega omega are
-    , omega
-    , (let cases : (at < 20) ⊎ (at ≡ 20) = omega few in elim cases [
-        | inl several ↦ inr (λ first at_0 is_zero.
-          let same : first ≡ digit = grind only at_0 in absurd (omega (same, is_zero, last, more several)))
-        | inr only_one ↦ inl (omega (length-drop at known.loop-rest.digits, long, only_one))
-      ])
-    ) in
-  ( omega (next, few)
-  , length-set known.loop-rest.digits known.at.result digit ∙ long
-  , subst (IsNumber known.args.number) (sym front) number
-  )
-
--- A number below `10 ^ k` gets at most `k` digits: each round left something to write.
-pub digits_of-returns-clause-short {𝓁} : digits_of-returns-clause-short-goal {𝓁}
-digits_of-returns-clause-short known k one_or_more below =
-  let at = known.loop-rest.at in
-  let rest = known.loop-rest.rest in
-  let (few, some_place, room, long, reads, are, more, counted, within) = known.loop-rest.invariant in
-  let next : known.at.result + 1 ≡ at = omega (known.at.is, some_place) in
-  let rounds : known.loop-rest.steps < k =
-    let cases : (at < 20) ⊎ (at ≡ 20) = omega few in elim cases [
-      | inl several ↦ digits.fewer_digits rest known.loop-rest.steps known.args.number k (more several) within below
-      | inr first ↦ omega (counted, first, one_or_more)
-    ] in
-  omega (counted, rounds, next)
-
-pub push_number-returns {𝓁} : push_number-returns-goal {𝓁}
-push_number-returns known =
-  let (digits, at, _) = known.digits_of-digits.result in
-  let number = known.digits_of-digits.ensures.number.2 in
-  ( drop at digits
-  , grind (default_tactic, known.extend_from_slice-copied.ensures.value, known.index.ensures.value)
-  , number
-  )
-
-pub push_number-returns-clause-short {𝓁} : push_number-returns-clause-short-goal {𝓁}
-push_number-returns-clause-short known k one_or_more below =
-  let (digits, at, _) = known.digits_of-digits.result in
-  let few = known.digits_of-digits.ensures.short k one_or_more below in
-  let long = known.digits_of-digits.ensures.number.1 in
-  let is_new : known.args.out.new.items ≡ known.args.out.old.items ++ drop at digits =
-    grind (default_tactic, known.extend_from_slice-copied.ensures.value, known.index.ensures.value) in
-  omega (ap length is_new, length-append known.args.out.old.items (drop at digits), length-drop at digits, long, few,
-    known.digits_of-digits.ensures.number.0)
+from Rattle.core.specs.Lemmas.Auto use auto
 
 -- The commas of `n` digits are one for each whole three behind the first.
 comma_long : (n : ℕ) → length (comma n) + (n - 1) / 3 ≡ n / 3
@@ -162,6 +47,35 @@ grouped_long (digit ∷ rest) =
   let commas = comma_long (length rest) in
   omega (length-append (comma (length rest)) (grouped rest), tail, commas)
 
+pub ruleset default_tactic = (auto, digits.in_front, digits.fewer_digits, digits.eight_digits, grouped_long)
+
+
+pub push_ascii-loop-byte-preserved {𝓁} : push_ascii-loop-byte-preserved-goal {𝓁}
+push_ascii-loop-byte-preserved known =
+  let byte = known.in-Some.field-0.now in
+  let is_next : known.loop-byte.byte-iterator ≡ (byte ∷ known.borrow-next.new) =
+    grind (auto, known.next.ensures.value, known.in-Some.is) in
+  let was = known.loop-byte.invariant in
+  let pushed = known.push.ensures.value in
+  let same = known.push.ensures.capacity in
+  (ap (λ list. list ++ known.borrow-next.new) pushed
+    ∙ append_assoc known.loop-byte.out.items [ byte ] known.borrow-next.new
+    ∙ ap (λ list. known.loop-byte.out.items ++ list) (sym is_next) ∙ was.0,
+    same ∙ was.1,
+    grind (auto, was.2, same, ap length pushed, length-append, ap length is_next),
+    omega (known.one.ensures.value, was.3, ap length is_next))
+
+pub push_ascii-returns {𝓁} : push_ascii-returns-goal {𝓁}
+push_ascii-returns known =
+  let was = known.loop-byte.invariant in
+  let is_end : known.loop-byte.byte-iterator ≡ [] = grind (auto, known.next.ensures.value, known.in-None.is) in
+  let end_items : known.args.out.new.items ≡ known.loop-byte.out.items =
+    ap (λ view. view.items) known.end-out in
+  end_items
+    ∙ sym (append-nil known.loop-byte.out.items)
+    ∙ ap (λ list. known.loop-byte.out.items ++ list) (sym is_end)
+    ∙ was.0
+
 -- What is left to write starts with the digit at `i`, its comma and then the rest.
 grouped_at : (digits : List ℕ) (i d : ℕ) → get_elem? digits i ≡ some d → length digits ≡ 20 → i < 20
   → grouped (drop i digits) ≡ d ∷ (comma (19 - i) ++ grouped (drop (suc i) digits))
@@ -169,47 +83,6 @@ grouped_at digits i d at_i long inside =
   let split : drop i digits ≡ d ∷ drop (suc i) digits = drop_at digits i at_i in
   let behind : length (drop (suc i) digits) ≡ 19 - i = omega (length-drop (suc i) digits, long, inside) in
   ap grouped split ∙ ap (λ n. d ∷ (comma n ++ grouped (drop (suc i) digits))) behind
-
--- What is written and what is left have at most 26 units behind what was there.
-room_left : (out old digits : List ℕ) (at i : ℕ) → length digits ≡ 20 → at ≤ i → i ≤ 20
-  → out ++ grouped (drop i digits) ≡ old ++ grouped (drop at digits)
-  → length out + length (grouped (drop i digits)) ≤ length old + 26
-room_left out old digits at i long low high written =
-  let both : length (out ++ grouped (drop i digits)) ≡ length (old ++ grouped (drop at digits)) = ap length written in
-  let all : length (grouped (drop at digits)) ≤ 26 =
-    omega (grouped_long (drop at digits), length-drop at digits, long) in
-  omega (both, length-append out (grouped (drop i digits)), length-append old (grouped (drop at digits)), all)
-
-pub push_count-push-requires-clause-room {𝓁} : push_count-push-requires-clause-room-goal {𝓁}
-push_count-push-requires-clause-room known =
-  let (low, high, written, same_capacity, counted) = known.loop-i.invariant in
-  let digits = known.digits_of-digits.result.0 in
-  let i = known.loop-i.i in
-  let long = known.digits_of-digits.ensures.number.1 in
-  let inside : i < 20 = omega (known.loop-i-test.is) in
-  let (d, at_i) = has_some digits i (omega (inside, long)) in
-  let here = grouped_at digits i d at_i long inside in
-  let more : 1 ≤ length (grouped (drop i digits)) = omega (ap length here) in
-  let fits = room_left known.loop-i.out.items known.args.out.old.items digits known.digits_of-digits.result.1 i long low high written in
-  omega (more, fits, known.requires.room, same_capacity)
-
-pub push_count-push-then-i-eq0-requires-clause-room {𝓁} : push_count-push-then-i-eq0-requires-clause-room-goal {𝓁}
-push_count-push-then-i-eq0-requires-clause-room known =
-  let (low, high, written, same_capacity, counted) = known.loop-i.invariant in
-  let digits = known.digits_of-digits.result.0 in
-  let i = known.loop-i.i in
-  let long = known.digits_of-digits.ensures.number.1 in
-  let inside : i < 20 = omega (known.loop-i-test.is) in
-  let (d, at_i) = has_some digits i (omega (inside, long)) in
-  let here = grouped_at digits i d at_i long inside in
-  let behind : 19 - i ≢ 0 = omega (known.i.is, known.if-i-ne20.is, inside) in
-  let thirds : (19 - i) % 3 ≡ 0 = omega (known.if-i-eq0.is, known.i.is) in
-  let commas : length (comma (19 - i)) ≡ 1 = omega (comma_long (19 - i), thirds, behind) in
-  let more : 2 ≤ length (grouped (drop i digits)) =
-    omega (ap length here, length-append (comma (19 - i)) (grouped (drop (suc i) digits)), commas) in
-  let fits = room_left known.loop-i.out.items known.args.out.old.items digits known.digits_of-digits.result.1 i long low high written in
-  omega (more, fits, known.requires.room, same_capacity, ap length known.push.ensures.value, known.push.ensures.capacity,
-    length-append known.loop-i.out.items [ known.element-digits.value ])
 
 pub push_count-loop-i-preserved {𝓁} : push_count-loop-i-preserved-goal {𝓁}
 push_count-loop-i-preserved known =
@@ -273,65 +146,6 @@ push_count-returns known =
   , out ∙ sym (append-nil known.loop-i.out.items) ∙ ap (λ list. known.loop-i.out.items ++ grouped list) (sym done) ∙ written
   , known.digits_of-digits.ensures.number.2
   )
-
-pub push_count-returns-clause-bounded {𝓁} : push_count-returns-clause-bounded-goal {𝓁}
-push_count-returns-clause-bounded known =
-  let (low, high, written, same_capacity, counted) = known.loop-i.invariant in
-  let digits = known.digits_of-digits.result.0 in
-  let long = known.digits_of-digits.ensures.number.1 in
-  let fits = room_left known.loop-i.out.items known.args.out.old.items digits known.digits_of-digits.result.1 known.loop-i.i
-      long low high written in
-  let out : known.args.out.new.items ≡ known.loop-i.out.items = ap (λ view. view.items) known.end-out in
-  omega (ap length out, fits)
-
--- There is one way to measure a size.
-pub measured_once : (bytes tenths unit other_tenths other_unit : ℕ) → Measures bytes tenths unit
-  → Measures bytes other_tenths other_unit → (tenths ≡ other_tenths) × (unit ≡ other_unit)
-measured_once bytes tenths unit other_tenths other_unit one two =
-  let (few, is, below, enough) = one in
-  let (other_few, other_is, other_below, other_enough) = two in
-  let order : (unit < other_unit) ⊎ (unit ≡ other_unit) ⊎ (other_unit < unit) = omega in
-  elim order [
-    | inl smaller ↦ absurd (digits.too_small bytes tenths unit other_tenths other_unit smaller is (below (omega (smaller, other_few)))
-        other_is (other_enough (omega smaller)))
-    | inr (inl same) ↦ (is ∙ ap (λ u. bytes * 10 / 1024 ^ u) same ∙ sym other_is, same)
-    | inr (inr larger) ↦ absurd (digits.too_small bytes other_tenths other_unit tenths unit larger other_is
-        (other_below (omega (larger, few))) is (enough (omega larger)))
-  ]
-
-pub reads_alike-returns-clause-yes {𝓁} : reads_alike-returns-clause-yes-goal {𝓁}
-reads_alike-returns-clause-yes known is_true =
-  let first = known.measured-first.result.0 in
-  let second = known.measured-second.result.0 in
-  let same : (first.tenths ≡ second.tenths) × (first.unit ≡ second.unit) = grind (is_true) in
-  ( first.tenths, first.unit, known.measured-first.ensures.value
-  , subst (λ t. Measures known.args.other t first.unit) (sym same.0)
-      (subst (λ u. Measures known.args.other second.tenths u) (sym same.1) known.measured-second.ensures.value) )
-
-pub reads_alike-returns-clause-no {𝓁} : reads_alike-returns-clause-no-goal {𝓁}
-reads_alike-returns-clause-no known is_false tenths unit one two =
-  let first = known.measured-first.result.0 in
-  let second = known.measured-second.result.0 in
-  let left = measured_once known.args.one first.tenths first.unit tenths unit known.measured-first.ensures.value one in
-  let right = measured_once known.args.other second.tenths second.unit tenths unit known.measured-second.ensures.value two in
-  absurd (grind (is_false, left, right))
-
--- The unit takes at most 4 rounds, the whole units have at most 8 digits, and the name of the unit at most 3 bytes.
-pub push_size-returns-clause-fast {𝓁} : push_size-returns-clause-fast-goal {𝓁}
-push_size-returns-clause-fast known =
-  let size = known.measured-size.result.0 in
-  let measures = known.measured-size.ensures.value in
-  let whole_short : size.tenths / 10 < 10 ^ 8 = digits.eight_digits known.args.bytes size.tenths size.unit omega measures in
-  let digits_short = known.push_number-numbered.ensures.short 8 omega whole_short in
-  let named_short : known.match-unit.named ≤ 3 = elim known.match-unit.branch [
-      | inl way ↦ omega (way.named-is, way.push_ascii-named.ensures.fast)
-      | inr (inl way) ↦ omega (way.named-is, way.push_ascii-named-in_1.ensures.fast)
-      | inr (inr (inl way)) ↦ omega (way.named-is, way.push_ascii-named-in_2.ensures.fast)
-      | inr (inr (inr (inl way))) ↦ omega (way.named-is, way.push_ascii-named-in_3.ensures.fast)
-      | inr (inr (inr (inr way))) ↦ omega (way.named-is, way.push_ascii-named-in_default.ensures.fast)
-    ] in
-  omega (known.add.ensures.value, known.add-2.ensures.value, known.push_number-numbered.ensures.fast, digits_short, named_short,
-    known.measured-size.ensures.fast, measures.0)
 
 pub push_size-returns {𝓁} : push_size-returns-goal {𝓁}
 push_size-returns known =

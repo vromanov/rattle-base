@@ -16,31 +16,6 @@ in_front digits before at digit next fits =
     ∙ ap (λ rest. digit ∷ rest) (drop-set_of_lt (suc before) digits before digit omega
       ∙ ap (λ n. drop n digits) (let same : suc before ≡ at = omega next in same))
 
--- The number before the digit and the digit are the number with it.
-pub reads_on : (rest : ℕ) (tail : List ℕ) → reads_from (rest / 10) ((48 + rest % 10) ∷ tail) ≡ reads_from rest tail
-reads_on rest tail = ap (λ n. reads_from n tail) (let same : rest / 10 * 10 + (48 + rest % 10 - 48) ≡ rest = omega in same)
-
-pub one_digit_more : (digit : ℕ) (tail : List ℕ) → 48 ≤ digit → digit ≤ 57 → AreDigits tail → AreDigits (digit ∷ tail)
-one_digit_more digit _ least most _ zero one at_i =
-  let same : one ≡ digit = grind only at_i in (omega (same, least), omega (same, most))
-one_digit_more _ _ _ _ all (suc i) one at_i = all i one at_i
-
-ten_times : (n : ℕ) → 10 ^ (suc n) ≡ 10 * 10 ^ n
-ten_times n = grind
-
--- A tenth of the number needs one place fewer.
-pub smaller : (rest before at : ℕ) → before + 1 ≡ at → rest < 10 ^ at → rest / 10 < 10 ^ before
-smaller rest before at next room =
-  let same : suc before ≡ at = omega next in
-  omega (room, ap (λ n. 10 ^ n) same, ten_times before)
-
--- What is left after one more digit, at its new place, is still no more than the number.
-pub tenth_within : (rest steps number : ℕ) → rest * 10 ^ steps ≤ number → rest / 10 * 10 ^ (steps + 1) ≤ number
-tenth_within rest steps number within =
-  let same : rest / 10 * 10 ^ (steps + 1) ≡ (rest / 10 * 10) * 10 ^ steps = grind (ten_times steps) in
-  let whole : rest / 10 * 10 ≤ rest = omega in
-  omega (same, mul-le-mul_right (10 ^ steps) whole, within)
-
 -- A number below `10 ^ k` leaves nothing for the place `k`.
 pub fewer_digits : (rest steps number k : ℕ) → 0 < rest → rest * 10 ^ steps ≤ number → number < 10 ^ k → steps < k
 fewer_digits rest steps number k some_left within small =
@@ -62,20 +37,3 @@ eight_digits bytes tenths unit range measures =
       let is_last : tenths ≡ bytes * 10 / 1024 ^ 4 = is_tenths ∙ ap (λ u. bytes * 10 / 1024 ^ u) largest in
       omega (is_last, range)
   ]
-
--- A smaller unit that fits leaves less than one of any larger unit, so only one unit fits.
-pub too_small : (bytes tenths unit other_tenths other_unit : ℕ) → unit < other_unit → tenths ≡ bytes * 10 / 1024 ^ unit
-  → tenths < 10240 → other_tenths ≡ bytes * 10 / 1024 ^ other_unit → 10 ≤ other_tenths → ⊥
-too_small bytes tenths unit other_tenths other_unit smaller is below other_is enough =
-  let gap = other_unit - unit - 1 in
-  let exact : other_unit ≡ unit + (gap + 1) = omega smaller in
-  let split : 1024 ^ other_unit ≡ 1024 ^ unit * (1024 * 1024 ^ gap) = grind (exact, pow-add) in
-  let twice : bytes * 10 / 1024 ^ other_unit ≡ (bytes * 10 / 1024 ^ unit) / (1024 * 1024 ^ gap) =
-    ap (λ n. bytes * 10 / n) split ∙ sym (div-div-eq-div-mul (bytes * 10) (1024 ^ unit) (1024 * 1024 ^ gap)) in
-  let step : tenths / (1024 * 1024 ^ gap) ≡ (tenths / 1024) / 1024 ^ gap =
-    sym (div-div-eq-div-mul tenths 1024 (1024 ^ gap)) in
-  let few : tenths / 1024 ≤ 9 = omega below in
-  let less : (tenths / 1024) / 1024 ^ gap ≤ tenths / 1024 = div-le_self (tenths / 1024) (1024 ^ gap) in
-  let is_other : other_tenths ≡ tenths / (1024 * 1024 ^ gap) =
-    other_is ∙ twice ∙ ap (λ t. t / (1024 * 1024 ^ gap)) (sym is) in
-  omega (is_other, step, less, few, enough)
