@@ -7,7 +7,7 @@
 
 | Crate | Promise |
 |---|---|
-| `tree` | A handle to a removed element finds nothing. It never finds another element. |
+| `tree` | A handle to a removed element finds nothing, and `add` and `remove` keep it so. No clause says this for `grow`. |
 | `tree` | `add` refuses only when there is no empty place, and `grow` only when all 4,294,967,295 numbers of places are used. |
 | `buffer` | A `FrameList` holds the items that you added, in order, and its capacity never changes. |
 | `words` | The digits of a number read as that number, with no 0 in front. |
@@ -23,11 +23,11 @@ A proof bounds the number of steps. Only a measurement gives the time.
 | Operation | Bound on the steps |
 |---|---|
 | Searching a sorted list | `2 ^ looks <= 2 * items + 1`, which is 20 looks for a million items. The check that the list is sorted takes at most one step for each item. |
-| `tree`: finding, adding and removing by handle | A fixed number of steps: there are no loops. |
+| `tree`: finding, adding and removing by handle | A fixed number of steps: there are no loops, so no clause counts them. |
 | `buffer`: adding a slice | One step for each item. |
 | `words`: a text | One step for each byte. |
 | `words`: a number | Two steps for each digit. |
-| `words`: a size | At most 23 steps. A size has at most 13 characters, as `16777215.9 TB`. |
+| `words`: a size | At most 23 steps. The longest text is 13 characters, `16777215.9 TB`. The clause promises at most 26. |
 
 ## Memory
 
@@ -39,7 +39,7 @@ A proof bounds the number of steps. Only a measurement gives the time.
 
 ## How steps are counted
 
-A step is one round of a loop. A function with a loop returns its `Steps`, and bounds the number in a clause named
+A step is one round of a loop. A proved function with a loop returns its `Steps`, and bounds the number in a clause named
 `fast`. Its caller adds the steps of each call to its own. `Steps` has no `Drop`, so code that forgets the steps of
 a call doesn't compile.
 
