@@ -109,8 +109,10 @@ let seen = measure::summary(&mut times);      // least 3, middle 6, most 900
 |---|---|---|
 | `summary(times: &mut [u64])` | at least one time | sorts the slice, losing and adding nothing, and returns the first, the middle and the last as `Summary { least, middle, most }` |
 
-`measure::probe` measures the time and memory of a piece of work (`measure`, `measure_rounds`). It reads `/proc`,
-so it works on Linux only, and it promises nothing.
+`measure::probe` measures the time and memory of a piece of work (`measure`, `measure_rounds`). It calls
+Windows, so it works on Windows only, and it promises nothing. As memory it counts what the process has committed.
+Because of these calls, a build of `measure` or of a program that uses it says `proved, if these hold`, and lists five
+functions of `kernel32`.
 
 ## patterns
 

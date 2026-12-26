@@ -63,10 +63,17 @@ that it calls ask for, run:
 
 ```
 > coil build examples/tour
-verdict: the whole crate is proved
+verdict: proved, if these hold
+  foreign contract measure::probe::AssignProcessToJobObject
+  foreign contract measure::probe::CreateJobObjectW
+  foreign contract measure::probe::GetCurrentProcess
+  foreign contract measure::probe::K32GetProcessMemoryInfo
+  foreign contract measure::probe::QueryInformationJobObject
 ```
 
-A **verdict** is the build's answer for a whole program.
+A **verdict** is the build's answer for a whole program. The list names what the build takes as given: here five
+functions of Windows that `measure::probe` calls. The tour depends on `measure`, so they are listed, though it calls
+none of them.
 
 ### Use it in your own program
 
@@ -183,6 +190,7 @@ Not proved:
 - anything that no promise says,
 - the Windows `.exe`: it comes from the same source, but no proof covers that compiler step,
 - the stack, and the seconds that a call takes,
+- the functions of Windows that `measure::probe` calls,
 - `measure::probe` and the `main` functions, which promise nothing.
 
 The speed and memory bounds are in [docs/promises.md](docs/promises.md).
@@ -197,7 +205,7 @@ The speed and memory bounds are in [docs/promises.md](docs/promises.md).
 - A handle doesn't say which store made it. A handle of one `Elements` can find an element in another.
 - `tree::Elements::grow` doesn't state that gone handles stay gone. The code keeps them gone, but no clause says so.
 - `words` writes English units, counts 1 KB as 1024 bytes, and groups digits with commas.
-- `measure::probe` measures on Linux only.
+- `measure::probe` measures on Windows only. As memory it counts what the process has committed.
 - No version is released yet. A promise can change.
 
 ## Build from source and test
