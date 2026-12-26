@@ -8,13 +8,12 @@ from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_front
 from Rattle.tree.crate.needs use impl-Elements-add-in_bounds-value-2-goal, impl-Elements-add-in_bounds-value-3-goal,
   impl-Elements-add-invariant_of-self-goal, impl-Elements-add-returns-clause-lives-goal,
-  impl-Elements-add-returns-clause-others-goal, impl-Elements-add-returns-clause-stays_gone-goal,
-  impl-Elements-get-returns-then-index-len-clause-missing-goal, impl-Elements-grow-invariant_of-self-goal,
-  impl-Elements-grow-returns-clause-others-goal, impl-Elements-remove-in_bounds-value-3-goal,
-  impl-Elements-remove-invariant_of-self-goal, impl-Elements-remove-returns-clause-again-goal,
-  impl-Elements-remove-returns-clause-gone-goal, impl-Elements-remove-returns-clause-others-goal,
-  impl-Elements-remove-returns-clause-stays_gone-goal, impl-Elements-remove-returns-then-index-len-clause-again-goal,
-  impl-Elements-remove-returns-then-index-len-clause-gone-goal, impl-Elements-remove-returns-then-index-len-clause-given-goal
+  impl-Elements-add-returns-clause-stays_gone-goal, impl-Elements-get-returns-then-index-len-clause-missing-goal,
+  impl-Elements-grow-invariant_of-self-goal, impl-Elements-grow-returns-clause-others-goal,
+  impl-Elements-remove-in_bounds-value-3-goal, impl-Elements-remove-invariant_of-self-goal,
+  impl-Elements-remove-returns-clause-again-goal, impl-Elements-remove-returns-then-index-len-clause-again-goal,
+  impl-Elements-remove-returns-then-index-len-clause-gone-goal,
+  impl-Elements-remove-returns-then-index-len-clause-given-goal
 use Rattle.tree.crate.proofs.Places as places
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Gone, Lives
 from Rattle.tree.types use Element, Handle, Slot
@@ -24,7 +23,10 @@ from std.Logic use inl, inr
 from std.Option use none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.core.specs.Lemmas.Auto use auto
+
+pub ruleset default_tactic = (auto, places.at_set, places.at_other)
+
 
 -- A number that is past the end names no place.
 pub impl-Elements-get-returns-then-index-len-clause-missing {𝓁} : impl-Elements-get-returns-then-index-len-clause-missing-goal {𝓁}
@@ -110,23 +112,6 @@ impl-Elements-add-returns-clause-lives known h is_h =
   subst (λ it. Lives known.args.self.new.slots it known.args.element) same
     (ap (λ it. get_elem? it.slots i) known.end-self ∙ ap (λ it. get_elem? it i) is_now
       ∙ places.at_set old.slots i now (at_bound old.slots i found))
-
-pub impl-Elements-add-returns-clause-others {𝓁} : impl-Elements-add-returns-clause-others-goal {𝓁}
-impl-Elements-add-returns-clause-others known h e lives =
-  let old = known.args.self.old in
-  let i = known.element-value.value in
-  let it = known.element-value-2.value in
-  let now : Slot = record { generation = it.generation; element = some known.args.element } in
-  let last : get_elem? old.free (old.free_count - 1) ≡ some i =
-    ap (λ it. get_elem? it (old.free_count - 1)) (sym known.deref-index.ensures.value) ∙ known.element-value.is in
-  let found : get_elem? old.slots i ≡ some it =
-    ap (λ it. get_elem? it i) (sym known.deref-generation.ensures.value) ∙ known.element-value-2.is in
-  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
-    places.written old.slots known.borrow-deref_mut.new _ _ i now known.deref_mut.ensures.before
-      known.deref_mut.ensures.after known.end-value in
-  ap (λ it. get_elem? it.slots h.index) known.end-self ∙ ap (λ it. get_elem? it h.index) is_now
-  ∙ places.add_others old.slots old.free old.free_count i it known.args.element found
-      known.ranges.self-invariant.empty (omega known.if-free_count-eq0.is) last now h e lives
 
 pub impl-Elements-add-returns-clause-stays_gone {𝓁} : impl-Elements-add-returns-clause-stays_gone-goal {𝓁}
 impl-Elements-add-returns-clause-stays_gone known h gone =
@@ -246,49 +231,6 @@ impl-Elements-remove-returns-clause-again known e lives left =
         left, way.if-generation-lt4294967295.is, known.generation.is, known.if-generation-generation.is
       ))
   ]
-
-pub impl-Elements-remove-returns-clause-gone {𝓁} : impl-Elements-remove-returns-clause-gone-goal {𝓁}
-impl-Elements-remove-returns-clause-gone known e lives =
-  let old = known.args.self.old in
-  let i = known.args.handle.index in
-  let now : Slot = record { generation = known.generation.result; element = none } in
-  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
-    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
-      known.deref_mut.ensures.after known.end-value
-    ∙ ap (λ it. set old.slots it now) known.index.is in
-  subst (λ it. Gone it.slots known.args.handle) (sym known.end-self)
-    (subst (λ it. Gone it known.args.handle) (sym is_now)
-      (now, places.at_set old.slots i now (at_bound old.slots i lives),
-        omega (known.generation.is, known.if-generation-generation.is)))
-
-pub impl-Elements-remove-returns-clause-others {𝓁} : impl-Elements-remove-returns-clause-others-goal {𝓁}
-impl-Elements-remove-returns-clause-others known h e lives differ =
-  let old = known.args.self.old in
-  let i = known.args.handle.index in
-  let now : Slot = record { generation = known.generation.result; element = none } in
-  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
-    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
-      known.deref_mut.ensures.after known.end-value
-    ∙ ap (λ it. set old.slots it now) known.index.is in
-  ap (λ it. get_elem? it.slots h.index) known.end-self ∙ ap (λ it. get_elem? it h.index) is_now
-  ∙ places.at_other old.slots i h.index now (λ same. differ (sym same)) ∙ lives
-
-pub impl-Elements-remove-returns-clause-stays_gone {𝓁} : impl-Elements-remove-returns-clause-stays_gone-goal {𝓁}
-impl-Elements-remove-returns-clause-stays_gone known h gone =
-  let old = known.args.self.old in
-  let i = known.args.handle.index in
-  let it = known.element-value.value in
-  let now : Slot = record { generation = known.generation.result; element = none } in
-  let found : get_elem? old.slots i ≡ some it =
-    ap (λ it. get_elem? it i) (sym known.deref-slot.ensures.value)
-    ∙ ap (get_elem? known.deref-slot.result.now) (sym known.index.is) ∙ known.element-value.is in
-  let is_now : known.borrow-deref_mut.new ≡ set old.slots i now =
-    places.written old.slots known.borrow-deref_mut.new _ _ known.index.result now known.deref_mut.ensures.before
-      known.deref_mut.ensures.after known.end-value
-    ∙ ap (λ it. set old.slots it now) known.index.is in
-  subst (λ it. Gone it.slots h) (sym known.end-self)
-    (subst (λ it. Gone it h) (sym is_now)
-      (places.stays_gone old.slots i it now h found (omega known.generation.is) gone))
 
 -- ---- grow: one more place at the end
 
