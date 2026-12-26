@@ -23,16 +23,13 @@ pub fn push_ascii(out: &mut FrameList<u16>, text: &[u8]) -> Steps
     steps
 }
 
-/// Adds a number in decimal digits.
-/// Memory: a unit for each digit.
-pub fn push_number(out: &mut FrameList<u16>, number: u64) -> Steps
-    requires room { length out.old.items + 20 ≤ out.old.capacity }
-    ensures { specs.AddsNumber number out.old.items out.new.items }
-    ensures capacity { out.new.capacity ≡ out.old.capacity }
-    ensures bounded { length out.new.items ≤ length out.old.items + 20 }
-    ensures short { (k : ℕ) → 1 ≤ k → number < 10 ^ k → length out.new.items ≤ length out.old.items + k }
-    ensures fast { result + 2 * length out.old.items ≡ 2 * length out.new.items }
-    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+/// The digits of a number at the end of 20 places, and where they start.
+/// Memory: none.
+fn digits_of(number: u64) -> ([u16; 20], usize, Steps)
+    ensures number { (result.1 < 20) × (length result.0 ≡ 20) × specs.IsNumber number (drop result.1 result.0) }
+    ensures short { (k : ℕ) → 1 ≤ k → number < 10 ^ k → 20 ≤ result.1 + k }
+    ensures fast { result.2 + result.1 ≡ 20 }
+    spec { λ run. limited_to (λ _ _. no_effects) this-clauses run }
 {
     let mut steps = Steps::none();
     let mut digits = [0u16; 20];
@@ -47,8 +44,46 @@ pub fn push_number(out: &mut FrameList<u16>, number: u64) -> Steps
             break;
         }
     }
+    (digits, at, steps)
+}
+
+/// Adds a number in decimal digits.
+/// Memory: a unit for each digit.
+pub fn push_number(out: &mut FrameList<u16>, number: u64) -> Steps
+    requires room { length out.old.items + 20 ≤ out.old.capacity }
+    ensures { specs.AddsNumber number out.old.items out.new.items }
+    ensures capacity { out.new.capacity ≡ out.old.capacity }
+    ensures bounded { length out.new.items ≤ length out.old.items + 20 }
+    ensures short { (k : ℕ) → 1 ≤ k → number < 10 ^ k → length out.new.items ≤ length out.old.items + k }
+    ensures fast { result + 2 * length out.old.items ≡ 2 * length out.new.items }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    let (digits, at, mut steps) = digits_of(number);
     let copied = out.extend_from_slice(&digits[at..]);
     steps.add(copied);
+    steps
+}
+
+/// Adds a count as people read it, with a comma before each group of three digits, such as `18,816,649`.
+/// Memory: a unit for each digit and comma.
+pub fn push_count(out: &mut FrameList<u16>, count: u64) -> Steps
+    requires room { length out.old.items + 26 ≤ out.old.capacity }
+    ensures { specs.AddsCount count out.old.items out.new.items }
+    ensures capacity { out.new.capacity ≡ out.old.capacity }
+    ensures bounded { length out.new.items ≤ length out.old.items + 26 }
+    ensures fast { result ≤ 40 }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    let (digits, at, mut steps) = digits_of(count);
+    let mut i = at;
+    while i < 20 {
+        steps.one();
+        out.push(digits[i]);
+        i += 1;
+        if i != 20 && (20 - i) % 3 == 0 {
+            out.push(44);
+        }
+    }
     steps
 }
 
@@ -74,6 +109,24 @@ fn measured(bytes: u64) -> (Measured, Steps)
         unit += 1;
     }
     (Measured { tenths: tenths as u64, unit }, steps)
+}
+
+/// Whether two sizes are shown by the same text.
+/// Memory: none.
+pub fn reads_alike(one: u64, other: u64) -> (bool, Steps)
+    ensures yes {
+        result.0 ≡ true → (tenths unit : ℕ) × specs.Measures one tenths unit × specs.Measures other tenths unit
+    }
+    ensures no {
+        result.0 ≡ false → (tenths unit : ℕ) → specs.Measures one tenths unit → specs.Measures other tenths unit → ⊥
+    }
+    ensures fast { result.1 ≤ 8 }
+    spec { λ run. limited_to (λ _ _ _. no_effects) this-clauses run }
+{
+    let (first, mut steps) = measured(one);
+    let (second, more) = measured(other);
+    steps.add(more);
+    (first.tenths == second.tenths && first.unit == second.unit, steps)
 }
 
 /// Adds a size as people read it, such as `512 B` or `12.4 GB`.

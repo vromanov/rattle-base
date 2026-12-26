@@ -1,6 +1,6 @@
 -- One more digit in front of those that are written.
 from Prim.Native.Nat use ℕ, suc, zero, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌%◌, ◌<◌, ◌^◌, ◌≤◌
-from native.Nat use mul-le-mul_right, pow-le-pow_right
+from native.Nat use div-div-eq-div-mul, div-le_self, mul-le-mul_right, pow-add, pow-le-pow_right
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_same, drop_at
 from Rattle.words.specs use AreDigits, IsShort, Measures, reads_from
 from native.List use drop, drop-set_of_lt, get_elem?, length, set
@@ -62,3 +62,20 @@ eight_digits bytes tenths unit range measures =
       let is_last : tenths ≡ bytes * 10 / 1024 ^ 4 = is_tenths ∙ ap (λ u. bytes * 10 / 1024 ^ u) largest in
       omega (is_last, range)
   ]
+
+-- A smaller unit that fits leaves less than one of any larger unit, so only one unit fits.
+pub too_small : (bytes tenths unit other_tenths other_unit : ℕ) → unit < other_unit → tenths ≡ bytes * 10 / 1024 ^ unit
+  → tenths < 10240 → other_tenths ≡ bytes * 10 / 1024 ^ other_unit → 10 ≤ other_tenths → ⊥
+too_small bytes tenths unit other_tenths other_unit smaller is below other_is enough =
+  let gap = other_unit - unit - 1 in
+  let exact : other_unit ≡ unit + (gap + 1) = omega smaller in
+  let split : 1024 ^ other_unit ≡ 1024 ^ unit * (1024 * 1024 ^ gap) = grind (exact, pow-add) in
+  let twice : bytes * 10 / 1024 ^ other_unit ≡ (bytes * 10 / 1024 ^ unit) / (1024 * 1024 ^ gap) =
+    ap (λ n. bytes * 10 / n) split ∙ sym (div-div-eq-div-mul (bytes * 10) (1024 ^ unit) (1024 * 1024 ^ gap)) in
+  let step : tenths / (1024 * 1024 ^ gap) ≡ (tenths / 1024) / 1024 ^ gap =
+    sym (div-div-eq-div-mul tenths 1024 (1024 ^ gap)) in
+  let few : tenths / 1024 ≤ 9 = omega below in
+  let less : (tenths / 1024) / 1024 ^ gap ≤ tenths / 1024 = div-le_self (tenths / 1024) (1024 ^ gap) in
+  let is_other : other_tenths ≡ tenths / (1024 * 1024 ^ gap) =
+    other_is ∙ twice ∙ ap (λ t. t / (1024 * 1024 ^ gap)) (sym is) in
+  omega (is_other, step, less, few, enough)

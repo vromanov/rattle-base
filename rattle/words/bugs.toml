@@ -16,7 +16,7 @@ new = "        if at == 0 {\n            break;"
 name = "digits_turned"
 meaning = "the digits of a number stand in the wrong order"
 old = "    let copied = out.extend_from_slice(&digits[at..]);"
-new = "    digits.reverse();\n    let copied = out.extend_from_slice(&digits[..20 - at]);"
+new = "    let mut turned = digits;\n    turned.reverse();\n    let copied = out.extend_from_slice(&turned[..20 - at]);"
 
 [[bug]]
 name = "wrong_letter"
@@ -69,3 +69,31 @@ name = "size_measured_twice"
 meaning = "the size is right, but it is measured two times"
 old = "    steps.add(named);"
 new = "    steps.add(named);\n    let (_, again) = measured(bytes);\n    steps.add(again);"
+
+[[bug]]
+name = "comma_in_front"
+meaning = "a count of three digits or six starts with a comma"
+file = "src/lib.rt"
+old = "if i != 20 && (20 - i) % 3 == 0 {"
+new = "if (20 - i) % 3 == 0 {"
+
+[[bug]]
+name = "comma_of_the_year"
+meaning = "digits are grouped by four"
+file = "src/lib.rt"
+old = "if i != 20 && (20 - i) % 3 == 0 {"
+new = "if i != 20 && (20 - i) % 4 == 0 {"
+
+[[bug]]
+name = "sizes_alike_without_unit"
+meaning = "1 KB and 1 MB read alike"
+file = "src/lib.rt"
+old = "(first.tenths == second.tenths && first.unit == second.unit, steps)"
+new = "(first.tenths == second.tenths, steps)"
+
+[[bug]]
+name = "sizes_never_alike"
+meaning = "each folder says what it holds, though both numbers read the same"
+file = "src/lib.rt"
+old = "(first.tenths == second.tenths && first.unit == second.unit, steps)"
+new = "(false, steps)"

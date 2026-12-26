@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.words.crate.given use measured-given, push_ascii-given, push_number-given
-from Rattle.words.specs use AreDigits, IsShort, reads_from
+from Rattle.words.crate.given use digits_of-given, measured-given, push_ascii-given, push_count-given
+from Rattle.words.specs use AreDigits, IsShort, grouped, reads_from
 from native.List use drop, length
 from std.List use ◌++◌
 from std.Path use ◌≡◌
@@ -18,15 +18,22 @@ push_ascii = record {
 }
 
 -- What is left of the number and the digits so far read as the number, and there are places for the digits that are left.
-abbrev pub push_number {𝓁} : push_number-given {𝓁, _}
-push_number = record {
+abbrev pub digits_of {𝓁} : digits_of-given {𝓁, _}
+digits_of = record {
   loop-rest = λ now. (now.at ≤ 20) × (1 ≤ now.at) × (now.rest < 10 ^ now.at) × (length now.digits ≡ 20)
     × (reads_from now.rest (drop now.at now.digits) ≡ now.number) × AreDigits (drop now.at now.digits)
     × (now.at < 20 → 0 < now.rest)
-    × (now.out.old.capacity ≡ now.args.out.old.capacity)
-    × (length now.out.old.items + 20 ≤ now.out.old.capacity)
-    × (now.steps + now.at ≡ 20) × (now.rest * 10 ^ now.steps ≤ now.number) × (now.out.old.items ≡ now.args.out.old.items);
+    × (now.steps + now.at ≡ 20) × (now.rest * 10 ^ now.steps ≤ now.number);
   loop-rest-measure = λ now. now.at;
+}
+
+-- What is written and what is still to come are all that was to come.
+abbrev pub push_count {𝓁} : push_count-given {𝓁, _}
+push_count = record {
+  loop-i = λ now. (now.at ≤ now.i) × (now.i ≤ 20)
+    × (now.out.old.items ++ grouped (drop now.i now.digits) ≡ now.args.out.old.items ++ grouped (drop now.at now.digits))
+    × (now.out.old.capacity ≡ now.args.out.old.capacity) × (now.steps + 2 * now.at ≡ 20 + now.i);
+  loop-i-measure = λ now. 20 - now.i;
 }
 
 abbrev pub measured {𝓁} : measured-given {𝓁, _}

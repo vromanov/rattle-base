@@ -26,6 +26,17 @@ IsNumber number text = (reads_from 0 text ≡ number) × AreDigits text × (1 �
 abbrev pub AddsNumber : ℕ → List ℕ → List ℕ → Type 0
 AddsNumber number old new = (text : List ℕ) × (new ≡ old ++ text) × IsNumber number text
 
+-- A comma stands behind a digit that has a whole number of threes behind it, and not behind the last one.
+abbrev pub comma : ℕ → List ℕ
+comma behind = cond (eqb behind 0) [] (cond (eqb (behind % 3) 0) [ 44 ] [])
+
+abbrev pub grouped : List ℕ → List ℕ
+grouped [] = []
+grouped (digit ∷ rest) = digit ∷ (comma (length rest) ++ grouped rest)
+
+abbrev pub AddsCount : ℕ → List ℕ → List ℕ → Type 0
+AddsCount number old new = (digits : List ℕ) × (new ≡ old ++ grouped digits) × IsNumber number digits
+
 -- The tenths are rounded down. There is at least one of the unit, and fewer than 1024 of all units but the largest.
 abbrev pub Measures : (bytes tenths unit : ℕ) → Type 0
 Measures bytes tenths unit = (unit ≤ 4) × (tenths ≡ bytes * 10 / 1024 ^ unit) × (unit < 4 → tenths < 10240) × (0 < unit → 10 ≤ tenths)
