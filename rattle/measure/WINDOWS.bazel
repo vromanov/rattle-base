@@ -1,0 +1,3 @@
+# What `coil exe` reads beside BUILD.bazel: the DLLs of `extern` blocks.
+
+windows_dlls(names = ["kernel32.dll"])
