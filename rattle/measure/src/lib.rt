@@ -3,6 +3,8 @@
 
 //! What several measurements of the same work say together.
 
+pub mod probe;
+
 ghost { from std.List use Perm };
 
 #[derive(Clone, Copy)]
