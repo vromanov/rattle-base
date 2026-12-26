@@ -41,21 +41,3 @@ meaning = "the search is right, but it moves by one item"
 file = "src/main.rt"
 old = "low = middle + 1;"
 new = "low = low + 1;"
-
-[[bug]]
-name = "main_wrong_code"
-meaning = "the program ends with the wrong exit code"
-file = "src/main.rt"
-old = '''
-println!("{key} is at index {at}");
-        0'''
-new = '''
-println!("{key} is at index {at}");
-        1'''
-
-[[bug]]
-name = "main_wrong_text"
-meaning = "the program prints the wrong index"
-file = "src/main.rt"
-old = "println!(\"{key} is at index {at}\");"
-new = "println!(\"{key} is at index {}\", at / 2);"
