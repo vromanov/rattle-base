@@ -1,6 +1,6 @@
 -- What stays true of the places when one of them changes. Only lists and numbers are here.
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_end, at_front, has_some, same_or_not
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, has_some, same_or_not
 from Rattle.tree.crate.proofs.Counting use at_most
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung, Lives
 from Rattle.tree.types use Element, Handle, Slot
@@ -186,49 +186,6 @@ mod _ (slots : List Slot) (free : List ℕ) (count : ℕ) (fits : Fits slots fre
   is_new : (k m : ℕ) → count ≡ k → get_elem? numbers k ≡ some m → length slots ≡ m
   is_new k m same at_k = one_value (get_elem? numbers k) (length slots) m
     (ap (get_elem? numbers) (sym same) ∙ at_set (free ++ [ 0 ]) count (length slots) room) at_k
-
-  not_new : (k : ℕ) → k < count → get_elem? free k ≡ some (length slots) → ⊥
-  not_new k small at_k = let (slot, at_i, _, _) = empty k (length slots) small at_k in
-    omega (at_bound slots (length slots) at_i)
-
-  pub grow_fits : Fits (slots ++ [ record { generation = 0; element = none } ]) numbers (count + 1)
-  grow_fits =
-    ( omega (length_set (free ++ [ 0 ]) count (length slots), length_more free 0, length_more slots fresh, fits)
-    , omega (length_set (free ++ [ 0 ]) count (length slots), room)
-    )
-
-  pub grow_empty : AllEmpty (slots ++ [ record { generation = 0; element = none } ]) numbers (count + 1)
-  grow_empty k m small at_k = elim (same_or_not count k) [
-      | inl same ↦
-        (fresh, ap (get_elem? (slots ++ [ fresh ])) (sym (is_new k m same at_k)) ∙ at_end slots fresh, refl, omega)
-      | inr differ ↦
-        let (slot, at_m, is_empty, is_young) = empty k m omega (before k m omega at_k) in
-        (slot, at_front slots [ fresh ] m (at_bound slots m at_m) ∙ at_m, is_empty, is_young)
-    ]
-
-  pub grow_once : AllOnce free count → AllOnce numbers (count + 1)
-  grow_once once j k m j_small k_small at_j at_k = elim (same_or_not count j) [
-      | inl j_last ↦ elim (same_or_not count k) [
-        | inl k_last ↦ sym j_last ∙ k_last
-        | inr k_before ↦ absurd (not_new k omega (before k m omega at_k ∙ ap some (sym (is_new j m j_last at_j))))
-      ]
-      | inr j_before ↦ elim (same_or_not count k) [
-        | inl k_last ↦ absurd (not_new j omega (before j m omega at_j ∙ ap some (sym (is_new k m k_last at_k))))
-        | inr k_before ↦ once j k m omega omega (before j m omega at_j) (before k m omega at_k)
-      ]
-    ]
-
-  pub grow_young : AllYoung slots → AllYoung (slots ++ [ record { generation = 0; element = none } ])
-  grow_young young i slot x at_i full =
-    let cases : (i < length slots) ⊎ (length slots ≤ i) = omega in elim cases [
-      | inl low ↦ young i slot x (sym (at_front slots [ fresh ] i low) ∙ at_i) full
-      | inr high ↦
-        let last : i ≡ length slots =
-          omega (high, at_bound (slots ++ [ fresh ]) i at_i, length_more slots fresh) in
-        let is_fresh = one_value (get_elem? (slots ++ [ fresh ]) i) fresh slot
-          (ap (get_elem? (slots ++ [ fresh ])) last ∙ at_end slots fresh) at_i in
-        absurd (not_both slot.element x (sym (ap (λ s. s.element) is_fresh)) full)
-    ]
 
 -- A list that was written through a borrowed slice.
 pub written : {A : Type 0} (old new before after : List A) (i : ℕ) (v : A)
