@@ -1,7 +1,7 @@
 #![targets("x86_64-linux")]
 #![total]
 
-//! Finds a number in a sorted list: `bisect KEY ITEM...`
+//! Finds a number in a sorted list: `search KEY ITEM...`
 
 ghost { from native.List use get_elem? as item_at };
 
@@ -70,7 +70,7 @@ fn main() -> u8 {
         }
     }
     let Some((&key, items)) = numbers.split_first() else {
-        println!("usage: bisect KEY ITEM...");
+        println!("usage: search KEY ITEM...");
         return 2;
     };
     let (sorted, steps) = is_sorted(items);

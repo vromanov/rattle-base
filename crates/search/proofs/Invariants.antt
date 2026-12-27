@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌<◌, ◌≤◌
-from Rattle.bisect.crate.given use is_sorted-given, lower_bound-given
+from Rattle.search.crate.given use is_sorted-given, lower_bound-given
 from native.List use get_elem?, length
 from std.Option use some
 from std.Path use ◌≡◌

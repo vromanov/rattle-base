@@ -1,7 +1,7 @@
 load("@rattle//bazel:rules.bzl", "rattle_binary")
 
 rattle_binary(
-    name = "bisect",
+    name = "search",
     deps = [
         "//crates/steps",
         "@rattle//library/std",
