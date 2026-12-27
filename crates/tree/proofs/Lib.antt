@@ -6,7 +6,7 @@ pub mod Places
 
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_front
-from Rattle.tree.crate.needs use impl-Elements-grow-invariant_of-self-goal,
+from Rattle.tree.crate.needs use
   impl-Elements-remove-in_bounds-value-3-goal
 use Rattle.tree.crate.proofs.Places as places
 from Rattle.tree.specs use AllEmpty, AllOnce, AllYoung
@@ -17,6 +17,8 @@ from std.Option use some
 from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
 
 from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
 
 
 
@@ -34,29 +36,4 @@ impl-Elements-remove-in_bounds-value-3 known =
     places.has_room old.slots old.free old.free_count i known.generation.result known.element-value.value
       known.in-Some.field-0 found known.in-Some.is holds.empty holds.fits holds.once in
   omega (room, ap length known.deref_mut-then-generation-lt4294967295.ensures.before)
-
--- ---- grow: one more place at the end
-
-pub impl-Elements-grow-invariant_of-self {𝓁} : impl-Elements-grow-invariant_of-self-goal {𝓁}
-impl-Elements-grow-invariant_of-self known =
-  let old = known.args.self.old in
-  let holds = known.ranges.self-invariant in
-  let is_slots = known.push.ensures.value in
-  let is_free : known.borrow-deref_mut.new ≡ set (old.free ++ [ 0 ]) old.free_count (length old.slots) =
-    places.written (old.free ++ [ 0 ]) known.borrow-deref_mut.new _ _ old.free_count known.len-index.result
-      (known.deref_mut.ensures.before ∙ known.push-2.ensures.value) known.deref_mut.ensures.after known.end-value
-    ∙ ap (set (old.free ++ [ 0 ]) old.free_count) known.len-index.ensures.value in
-  let fits = places.grow_fits old.slots old.free old.free_count holds.fits holds.empty in
-  record {
-    fits = (omega (ap length is_free, ap length is_slots, fits.0), omega (ap length is_free, fits.1));
-    empty = subst (λ it. AllEmpty known.borrow-push.new it (old.free_count + 1)) (sym is_free)
-      (subst (λ it. AllEmpty it (set (old.free ++ [ 0 ]) old.free_count (length old.slots)) (old.free_count + 1))
-        (sym is_slots)
-        (places.grow_empty old.slots old.free old.free_count holds.fits holds.empty));
-    once = subst (λ it. AllOnce it (old.free_count + 1)) (sym is_free)
-      (places.grow_once old.slots old.free old.free_count holds.fits holds.empty holds.once);
-    young = subst AllYoung (sym is_slots)
-      (places.grow_young old.slots old.free old.free_count holds.fits holds.empty holds.young);
-  }
-
-pub ruleset default_tactic = (auto, places.at_set, places.at_other, at_bound, at_front)
+pub ruleset default_tactic = (auto, places.at_set, places.at_other, at_bound, at_front, with_elements)
