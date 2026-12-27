@@ -45,9 +45,8 @@ You need:
 
 - Windows 11, 64-bit,
 - Git,
-- `coil` with its toolchain, from [rattle-coil](https://github.com/vromanov/rattle-coil). **It has no release yet**,
-  and building it takes a copy of `coil.exe`, so today only people who have one can go on. Before its first use,
-  `coil` proves Rattle's standard library once, which takes about 9 minutes and 14 GB of memory.
+- `coil` with its toolchain, from [its releases](https://github.com/vromanov/rattle-coil/releases). The page of
+  [rattle-coil](https://github.com/vromanov/rattle-coil#get-started) says how to set it up.
 
 Get the libraries and run the tour:
 
