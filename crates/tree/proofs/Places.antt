@@ -22,11 +22,6 @@ at_other (_ ∷ _) zero (suc j) v differ = refl
 at_other (_ ∷ _) (suc i) zero v differ = refl
 at_other (_ ∷ xs) (suc i) (suc j) v differ = at_other xs i j v (λ same. differ (omega same))
 
-pub length_set : {A : Type 0} (xs : List A) (i : ℕ) (v : A) → length (set xs i v) ≡ length xs
-length_set [] i v = refl
-length_set (_ ∷ _) zero v = refl
-length_set (_ ∷ xs) (suc i) v = ap suc (length_set xs i v)
-
 length_more : {A : Type 0} (xs : List A) (x : A) → length (xs ++ [ x ]) ≡ length xs + 1
 length_more [] x = refl
 length_more (_ ∷ xs) x = omega (length_more xs x)
@@ -186,8 +181,3 @@ mod _ (slots : List Slot) (free : List ℕ) (count : ℕ) (fits : Fits slots fre
   is_new : (k m : ℕ) → count ≡ k → get_elem? numbers k ≡ some m → length slots ≡ m
   is_new k m same at_k = one_value (get_elem? numbers k) (length slots) m
     (ap (get_elem? numbers) (sym same) ∙ at_set (free ++ [ 0 ]) count (length slots) room) at_k
-
--- A list that was written through a borrowed slice.
-pub written : {A : Type 0} (old new before after : List A) (i : ℕ) (v : A)
-  → before ≡ old → after ≡ new → after ≡ set before i v → new ≡ set old i v
-written old new before after i v is_old is_new is_set = sym is_new ∙ is_set ∙ ap (λ it. set it i v) is_old
